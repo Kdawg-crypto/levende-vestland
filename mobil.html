@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Levende Vestland – Mobil</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; }
+  #scene { position: fixed; inset: 0; }
+  .panel { position: fixed; background: rgba(12, 18, 32, 0.72); backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+  #tittel { top: 16px; left: 16px; padding: 12px 16px; }
+  #tittel h1 { margin: 0; font-size: 22px; letter-spacing: 0.3px; }
+  #tittel p { margin: 2px 0 0; font-size: 13px; opacity: 0.7; }
+  #tittel p.hjelp { font-size: 11px; opacity: 0.55; margin-top: 6px; }
+  .kildeinfo { font-size: 11px; opacity: 0.6; margin-top: 8px; }
+  #vaer { top: 16px; right: 16px; min-width: 210px; text-align: right; }
+  #grader { font-size: 54px; font-weight: 700; line-height: 1; }
+  #vaertekst { font-size: 16px; margin-top: 6px; }
+  #vaerdetaljer { font-size: 13px; opacity: 0.75; margin-top: 4px; }
+  #klokke { font-size: 13px; opacity: 0.75; margin-top: 8px; }
+  #kilde { font-size: 11px; opacity: 0.5; margin-top: 6px; }
+  #bane { left: 16px; bottom: 16px; width: 320px; max-height: 46vh; overflow: auto; }
+  #bane h2 { font-size: 14px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
+  #bane h3 { font-size: 15px; margin: 10px 0 4px; }
+  .avgang { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; }
+  .linje { display: inline-flex; width: 24px; height: 24px; border-radius: 6px; align-items: center;
+    justify-content: center; font-weight: 700; font-size: 13px; flex: none; }
+  .l1 { background: #e2211c; } .l2 { background: #0072bc; } .lx { background: #666; }
+  .dest { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tid { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .naa { color: #7dff9a; }
+  #kontroller { right: 16px; bottom: 16px; width: 300px; }
+  #kontroller.rute { width: 380px; }
+  .ruteTopp { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 15px; }
+  #ruteFilter button { padding: 4px 9px; font-size: 12px; }
+  #ruteListe { max-height: 46vh; overflow: auto; margin-top: 4px; }
+  .ruterad { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.07); font-size: 13px; }
+  .ruterad .hvor { flex: 1; min-width: 0; }
+  .ruterad .hvor div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ruterad .hvor small { opacity: 0.6; font-size: 11px; }
+  .ruterad .tid { text-align: right; white-space: nowrap; }
+  .ruterad .tid small { display: block; opacity: 0.6; font-weight: 400; font-size: 11px; }
+  .lb { background: #b8141b; }
+  .sanntidprikk { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #36e06b; margin-right: 4px; vertical-align: middle; }
+  .merke.busstopp { font-size: 11px; padding: 2px 7px; border-color: #2d7ff9; }
+  .merke.buss { font-size: 11px; padding: 2px 6px; cursor: default; }
+  .merke.landemerke { font-size: 14px; border-color: rgba(255,216,74,0.6); }
+  #kontroller .rad { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  #kontroller .rad:last-child { margin-bottom: 0; }
+  #kontroller .etikett { width: 100%; font-size: 12px; opacity: 0.65; text-transform: uppercase; letter-spacing: 1px; }
+  button { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,0.2); }
+  button.valgt { background: #2d7ff9; border-color: #2d7ff9; }
+  #laster { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; background: #0b1020; z-index: 10; transition: opacity 0.6s; }
+  /* Merkelapper i 3D */
+  .merke { font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
+    background: rgba(12,18,32,0.78); border: 1px solid rgba(255,255,255,0.2); color: #fff;
+    pointer-events: auto; cursor: pointer; user-select: none; }
+  .merke.stopp { border-color: #e2211c; }
+  .merke.tog { border-color: #35d07f; } .merke.kai { font-size: 11px; padding: 2px 7px; border-color: #7fe3ff; }
+  .lt { background: #0d7a4f; } .lw { background: #16788f; }
+  #sok, #baneValg { width: 100%; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
+    padding: 8px 10px; font: inherit; font-size: 16px; } #sok::placeholder { color: rgba(255,255,255,0.6); } #baneValg { font-size: 14px; } #baneValg option { color: #000; }
+  #sokListe { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; font-size: 13px; }
+  .merke.trikk { font-size: 11px; font-weight: 600; padding: 2px 6px; cursor: default; }
+  .kiwi { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+  .lampe { width: 13px; height: 13px; border-radius: 50%; flex: none; }
+  .lampe.aapen { background: #36e06b; box-shadow: 0 0 10px 3px #36e06b; }
+  .lampe.stengt { background: #ff3b3b; box-shadow: 0 0 10px 3px #ff3b3b; }
+  .kiwi small { display: block; font-weight: 400; opacity: 0.8; font-size: 11px; }
+  #info { top: 110px; left: 16px; width: 280px; display: none; }
+  #info { max-height: 72vh; overflow: auto; }
+  #info h3 { margin: 0 0 8px; }
+  #info table { width: 100%; font-size: 13px; border-collapse: collapse; }
+  #info td { padding: 2px 0; } #info td:last-child { text-align: right; }
+  #info .lukk { position: absolute; top: 8px; right: 10px; padding: 2px 8px; }
+  #info .merknad { font-size: 11px; opacity: 0.6; margin-top: 8px; }
+  /* ── Mobil og nettbrett ── */
+  #scene canvas { touch-action: none; }
+  #tittel { top: calc(10px + env(safe-area-inset-top)); left: 10px; padding: 8px 12px; max-width: 52vw; }
+  #tittel h1 { font-size: 17px; } #tittel p { font-size: 11px; }
+  #vaer { top: calc(10px + env(safe-area-inset-top)); right: 10px; min-width: 0; padding: 8px 12px; }
+  #grader { font-size: 34px; } #vaertekst { font-size: 13px; } #vaerdetaljer, #klokke { font-size: 11px; } #kilde { font-size: 10px; }
+  #bane, #kontroller { left: 10px; right: 10px; width: auto !important; bottom: calc(72px + env(safe-area-inset-bottom));
+    max-height: 52vh; overflow: auto; display: none; }
+  #bane.vis, #kontroller.vis { display: block; }
+  #ruteListe { max-height: 32vh; }
+  #fane { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 8px;
+    padding: 8px; justify-content: space-around; }
+  #fane button { flex: 1; font-size: 15px; padding: 10px 4px; }
+  #info { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); left: 10px; right: 10px; width: auto; max-height: 52vh; overflow: auto; }
+  button { -webkit-tap-highlight-color: transparent; }
+  .merke { font-size: 12px; }
+  @media (max-width: 759px) { /* telefon */
+    #tittel { max-width: calc(50vw - 16px); }
+    #tittel p:not(.hjelp) { display: none; }
+    #vaer { max-width: calc(50vw - 16px); }
+    #vaerdetaljer { display: none; }
+  }
+  @media (min-width: 760px) { /* nettbrett: litt mer plass */
+    #bane, #kontroller { left: auto; right: 10px; width: 400px !important; }
+    #info { left: auto; width: 380px; }
+    #tittel h1 { font-size: 20px; } #grader { font-size: 44px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="kronstad-data-stor.js"></script>
+<script src="bergen-data.js"></script>
+<script src="terreng-data.js"></script>
+<script src="vestland-data.js"></script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="laster">Bygger Vestland …</div>
+
+<div id="tittel" class="panel">
+  <h1>Levende Vestland</h1>
+  <p>Ekte vær fra Yr · Bybane, buss, båt og tog fra Entur</p>
+  <p class="hjelp">👆 dra for å snu · 🤏 klyp for å zoome · ✌️ to fingre for å flytte</p>
+</div>
+
+<div id="vaer" class="panel">
+  <div id="grader">–°</div>
+  <div id="vaertekst">Henter vær …</div>
+  <div id="vaerdetaljer"></div>
+  <div id="klokke"></div>
+  <div id="kilde">Vær: Yr / MET Norge · Ruter: Entur / Skyss<br>
+    Kart: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">© OpenStreetMap-bidragsytere</a><br>
+    Høyder: Terrain Tiles / Kartverket</div>
+</div>
+
+<div id="bane" class="panel">
+  <h2>🚋 Bybanen</h2>
+  <select id="baneValg" aria-label="Velg bybanestopp"></select>
+  <div id="avganger">Henter avganger …</div>
+</div>
+
+<div id="kontroller" class="panel">
+ <div id="kontrollVisning">
+  <div class="rad"><span class="etikett">Finn stopp i Vestland</span>
+    <input id="sok" type="search" placeholder="Skriv et stopp, f.eks. Arna" autocomplete="off" aria-label="Finn stopp">
+    <div id="sokListe"></div>
+  </div>
+  <div class="rad"><span class="etikett">Fly til</span>
+    <button data-sted="31374">🚋 Kronstad</button><button data-sted="59983">🚆 Bergen stasjon</button>
+    <button data-sted="398">🚆 Arna</button><button data-sted="58536">✈️ Flesland</button><button data-sted="59958">🚆 Voss</button>
+    <button id="heleVestland">🗺️ Hele Vestland</button>
+  </div>
+  <div class="rad"><span class="etikett">Buss og bane</span>
+    <button id="visRute">🚌 Rutetabell</button>
+    <button id="bussPaaAv" class="valgt">Vis busser</button>
+  </div>
+ </div>
+ <div id="ruteVisning" style="display:none">
+  <div class="ruteTopp"><b>🚌 Rutetabell fra Kronstad</b><button id="skjulRute">✕ Lukk</button></div>
+  <div class="rad" id="ruteFilter">
+    <button data-maal="alle" class="valgt">Alle</button>
+    <button data-maal="sentrum">Til byen</button>
+    <button data-maal="sletten">Til Sletten</button>
+    <button data-maal="haukeland">Til Haukeland</button>
+    <button data-maal="wergeland">Til Wergeland</button>
+  </div>
+  <div id="ruteListe">Henter rutetabell …</div>
+  <div class="kildeinfo">Fra holdeplassene Kronstad, Hunstadsvingen, Danmarks plass, Fabrikkgaten og Bjørnsons gate.
+    <span class="sanntidprikk"></span>= sanntid. Data: Entur / Skyss.</div>
+ </div>
+</div>
+
+<div id="info" class="panel"></div>
+<div id="fane" class="panel">
+  <button data-panel="bane">🚋 Bane</button>
+  <button data-panel="rute">🚌 Rutetabell</button>
+  <button data-panel="kontroller">🔎 Finn stopp</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { VERDEN, terrengHøyde, bakkeY, lagTerreng, fargTerreng, lagSporIndeks, lagTogstasjon, lagStopp, settOppSøk, nærmesteStopp, BYBANESTOPP } from './bergen.js';
+
+// ─────────────────────────────────────────────────────────────
+// ÅPNINGSTIDER — her kan dere endre selv!
+// Kiwi, Sletten senter og høyskolen. DOBBELTSJEKK at de stemmer.
+// 0 = søndag, 1 = mandag … 6 = lørdag. null = stengt.
+// ─────────────────────────────────────────────────────────────
+// Spesielle dager (julaften, nyttårsaften …) i «spesial». Format: 'ÅÅÅÅ-MM-DD': ['fra', 'til'] eller null.
+// Eksempel (IKKE sjekket): '2026-12-24': ['08:00', '15:00'],
+const KIWI_BUTIKKER = [
+  { nøkkel: 'kiwi', navn: 'Kiwi Jonas Lies vei', ikon: '🛒', kilde: 'OpenStreetMap, juletider fra kiwi.no/jul', tider: {
+      1: ['06:30', '23:00'], 2: ['06:30', '23:00'], 3: ['06:30', '23:00'],
+      4: ['06:30', '23:00'], 5: ['06:30', '23:00'], 6: ['08:00', '23:00'], 0: null }, spesial: {
+      // Fra kiwi.no/jul (2026). Gjelder Kiwi generelt, ikke sjekket for akkurat denne butikken.
+      '2026-12-13': ['14:00', '20:00'], '2026-12-20': ['14:00', '20:00'], // søndagsåpent før jul
+      '2026-12-24': ['07:00', '15:00'],                                    // julaften
+      '2026-12-25': null, '2026-12-26': null, '2026-12-27': null,          // 1. og 2. juledag, søndag
+      '2026-12-31': ['07:00', '18:00'],                                    // nyttårsaften
+      '2027-01-01': null,                                                  // 1. nyttårsdag
+    } },
+  { nøkkel: 'kiwi2', navn: 'Kiwi Kronstad X', ikon: '🛒', kilde: 'OpenStreetMap, juletider fra kiwi.no/jul', tider: {
+      1: ['07:00', '23:00'], 2: ['07:00', '23:00'], 3: ['07:00', '23:00'],
+      4: ['07:00', '23:00'], 5: ['07:00', '23:00'], 6: ['07:00', '23:00'], 0: null }, spesial: {
+      // Fra kiwi.no/jul (2026). Gjelder Kiwi generelt, ikke sjekket for akkurat denne butikken.
+      '2026-12-13': ['14:00', '20:00'], '2026-12-20': ['14:00', '20:00'], // søndagsåpent før jul
+      '2026-12-24': ['07:00', '15:00'],                                    // julaften
+      '2026-12-25': null, '2026-12-26': null, '2026-12-27': null,          // 1. og 2. juledag, søndag
+      '2026-12-31': ['07:00', '18:00'],                                    // nyttårsaften
+      '2027-01-01': null,                                                  // 1. nyttårsdag
+    } },
+  { navn: 'Sletten senter', ikon: '🛍️', ll: [60.35644, 5.35939], kilde: 'OpenStreetMap og reiseguide (ikke senterets egen side)', tider: {
+      1: ['10:00', '20:00'], 2: ['10:00', '20:00'], 3: ['10:00', '20:00'],
+      4: ['10:00', '20:00'], 5: ['10:00', '20:00'], 6: ['10:00', '18:00'], 0: null }, spesial: {} },
+  { navn: 'Høyskolen (HVL Kronstad)', ikon: '🎓', ll: [60.3709, 5.3491], kilde: 'hvl.no (usikker)',
+    ekstra: 'Tidene gjelder servicesenteret. Biblioteket: man–fre 08:15–19:00.', tider: {
+      1: ['08:00', '15:00'], 2: ['08:00', '15:00'], 3: ['08:00', '15:00'],
+      4: ['08:00', '15:00'], 5: ['08:00', '15:00'], 6: null, 0: null }, spesial: {} },
+  // ── Kjøpesentre ── (fra sentrenes egne nettsider 12.12.2026; tidene i desember er julehandelstider)
+  { navn: 'Bergen Storsenter (Thon Senter Bergen)', ikon: '🛍️', ll: [60.3887, 5.3356],
+    kilde: 'thonsenter.no/bergen', ekstra: 'Ukedagene viser desembertider. Noen butikker har egne tider.', tider: {
+      1: ['09:00', '21:00'], 2: ['09:00', '21:00'], 3: ['09:00', '21:00'],
+      4: ['09:00', '21:00'], 5: ['09:00', '21:00'], 6: ['09:00', '19:00'], 0: null }, spesial: {
+      '2026-12-13': ['14:00', '19:00'], '2026-12-20': ['14:00', '19:00'],
+      '2026-12-24': ['09:00', '13:00'], '2026-12-25': null, '2026-12-26': null,
+      '2026-12-31': ['09:00', '16:00'], '2027-01-01': null },
+    mat: [
+      ['🍔 Burger', 'Burger King (09–23) · Big Bite (09–19)'],
+      ['🍕 Pizza', 'Digg Pizza (09–22)'],
+      ['🍣 Sushi', 'Sabrura (09–21)'],
+      ['🥐 Bakeri og kafé', 'Backstube (08–18) · Baker Brun (09–19) · Espresso House (08–20) · Robo Cafe (06–23)'],
+      ['🥤 Juice og søtt', 'Joe & The Juice (09–18) · Jordbærpikene (09–19)'],
+      ['🍜 Asiatisk', 'Cyclo To Go (09–19)'],
+    ] },
+  { navn: 'Xhibition', ikon: '🛍️', ll: [60.3933, 5.3253],
+    kilde: 'xhibition.no', ekstra: 'Vanlige tider: man–fre 09–20, lør 09–18. I desember: man–fre 09–21, lør 09–19.', tider: {
+      1: ['09:00', '20:00'], 2: ['09:00', '20:00'], 3: ['09:00', '20:00'],
+      4: ['09:00', '20:00'], 5: ['09:00', '20:00'], 6: ['09:00', '18:00'], 0: null }, spesial: {
+      '2026-12-12': ['09:00', '19:00'], '2026-12-13': ['14:00', '19:00'],
+      '2026-12-14': ['09:00', '21:00'], '2026-12-15': ['09:00', '21:00'], '2026-12-16': ['09:00', '21:00'],
+      '2026-12-17': ['09:00', '21:00'], '2026-12-18': ['09:00', '21:00'], '2026-12-19': ['09:00', '19:00'],
+      '2026-12-20': ['14:00', '19:00'], '2026-12-21': ['09:00', '21:00'], '2026-12-22': ['09:00', '21:00'],
+      '2026-12-23': ['09:00', '21:00'], '2026-12-24': ['09:00', '13:00'], '2026-12-25': null, '2026-12-26': null,
+      '2026-12-31': ['09:00', '16:00'], '2027-01-01': null },
+    mat: [
+      ['🍣 Sushi', 'Kaizen Sushi (09–18)'],
+      ['🍔 Burger', 'Big Bite (09–19)'],
+      ['☕ Kafé', 'Jada Kafé (09–19)'],
+      ['🛒 Mat å ta med', 'Rema 1000 (07–23) · Nøtteblanderen (09–19)'],
+    ] },
+  { navn: 'Lagunen (Thon Senter Lagunen)', ikon: '🛍️', ll: [60.2969, 5.3308],
+    kilde: 'thonsenter.no/lagunen', ekstra: 'Ligger på Rådal, ca. 8 km sør for Kronstad. Bybanen linje 1 stopper der. Vanlige tider: man–fre 10–21, lør 10–18.', tider: {
+      1: ['10:00', '21:00'], 2: ['10:00', '21:00'], 3: ['10:00', '21:00'],
+      4: ['10:00', '21:00'], 5: ['10:00', '21:00'], 6: ['10:00', '18:00'], 0: null }, spesial: {
+      '2026-12-12': ['10:00', '20:00'], '2026-12-13': ['14:00', '19:00'],
+      '2026-12-14': ['10:00', '22:00'], '2026-12-15': ['10:00', '22:00'], '2026-12-16': ['10:00', '22:00'],
+      '2026-12-17': ['10:00', '22:00'], '2026-12-18': ['10:00', '22:00'], '2026-12-19': ['10:00', '20:00'],
+      '2026-12-20': ['14:00', '19:00'], '2026-12-21': ['10:00', '22:00'], '2026-12-22': ['10:00', '22:00'],
+      '2026-12-24': ['09:00', '13:00'], '2026-12-25': null, '2026-12-26': null,
+      '2026-12-31': ['10:00', '16:00'], '2027-01-01': null },
+    mat: [
+      ['🍔 Burger', "McDonald's (døgnåpent) · Burger King (10–22) · Big Bite (09:30–18)"],
+      ['🍕 Pizza og italiensk', 'Pizzabakeren (11–23) · Digg Pizza (10–22) · Villani (12–00)'],
+      ['🍣 Sushi', 'SUMO (12–22) · Sabrura (10–20)'],
+      ['🍽️ Restaurant', 'Egon (10–00) · Olivenlunden 1830 (10–20) · Amundsen Spesial (10–20) · Splitt (10–01:30) · Zupperia (10–22)'],
+      ['☕ Kafé', 'Starbucks (09–20) · Espresso House (10–20) · TeaOlogy x Ochaya (10–20)'],
+      ['🧋 Søtt og drikke', 'Boba Cha – bubble tea (10–20) · Joe & The Juice (10–20) · Jordbærpikene (10–20) · Konfekten (10–20)'],
+      ['🥖 Bakeri', 'Baker Brun (10–20) · Godt Brød (08–18) · Solbrød (10–20)'],
+    ] },
+];
+
+const D = window.KRONSTAD, B = window.BERGEN;
+const [LAT0, LON0] = D.origo;
+const ENTUR = 'https://api.entur.io/journey-planner/v3/graphql';
+const KLIENT = 'kronstad-3d-demo';
+
+// ── Grunnoppsett ─────────────────────────────────────────────
+const holder = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+holder.appendChild(renderer.domElement);
+
+const merkeRenderer = new CSS2DRenderer();
+merkeRenderer.setSize(innerWidth, innerHeight);
+Object.assign(merkeRenderer.domElement.style, { position: 'fixed', inset: '0', pointerEvents: 'none' });
+holder.appendChild(merkeRenderer.domElement);
+
+let kameraHøyde = 400, bakkeNivå = 0; // oppdateres for hvert bilde
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x9cc3e6, 900, 4200);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 12000);
+camera.position.set(-420, 330, -1300);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-724, 0, -1827); // Bergen stasjon
+controls.enableDamping = true;
+controls.enableZoom = true;            // klyp med to fingre for å zoome
+controls.zoomToCursor = true;          // zoom mot der fingrene er
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+controls.screenSpacePanning = false;   // høyreklikk flytter langs bakken
+controls.zoomSpeed = 1.4;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.minDistance = 4;
+controls.maxDistance = 900000;
+
+// ── Egen zoom: fly mot det musa peker på. Kamera og midtpunkt flyttes sammen,
+// så zoomen aldri «går tom» når man kommer nær.
+const zoomStråle = new THREE.Raycaster(), bakkePunkt = new THREE.Vector3();
+renderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomMot(e.clientX, e.clientY, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY); // noen mus sender «linjer»
+}, { passive: false });
+// Følg en stråle til den treffer bakken (også fjellsider). null = den peker mot himmelen.
+function treffBakke(stråle) {
+  let t = 0;
+  for (let i = 0; i < 300 && t < 2e6; i++) {
+    stråle.at(t, bakkePunkt);
+    const over = bakkePunkt.y - Math.max(0, terrengHøyde(bakkePunkt.x, bakkePunkt.z));
+    if (over < 0.5) return bakkePunkt.clone();
+    t += Math.max(0.4, over * 0.5);
+  }
+  return null;
+}
+function zoomMot(skjermX, skjermY, piksler) {
+  const k = Math.exp(THREE.MathUtils.clamp(piksler, -300, 300) * 0.0022); // <1 = inn, >1 = ut
+  camera.updateMatrixWorld();
+  zoomStråle.setFromCamera(new THREE.Vector2(skjermX / innerWidth * 2 - 1, -(skjermY / innerHeight) * 2 + 1), camera);
+  const punkt = treffBakke(zoomStråle.ray) || controls.target.clone();
+  if (k < 1 && camera.position.distanceTo(punkt) < 30) // helt nærme: fortsett rett fram langs musa i stedet for å stoppe
+    punkt.copy(camera.position).addScaledVector(zoomStråle.ray.direction, 60);
+  const flytt = punkt.sub(camera.position).multiplyScalar(1 - k);
+  if (k > 1 && camera.position.y - flytt.y > 600000) return;             // ikke ut i verdensrommet
+  const p = camera.position.add(flytt);
+  p.y = Math.max(p.y, terrengHøyde(p.x, p.z) + 4);                        // ikke under bakken
+  // midtpunktet vi snur rundt, er der midten av skjermen treffer bakken
+  camera.updateMatrixWorld();
+  zoomStråle.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const midt = treffBakke(zoomStråle.ray);
+  if (midt) { controls.target.copy(midt); bakkeNivå = Math.max(0, terrengHøyde(midt.x, midt.z)); controls.target.y = bakkeNivå; }
+  else controls.target.add(flytt);
+}
+
+// ── Piltastene på PC ─────────────────────────────────────────
+// ↑ fram (zoom inn) · ↓ tilbake (zoom ut) · ← venstre · → høyre
+const piltaster = new Set();
+addEventListener('keydown', e => {
+  if (!e.code.startsWith('Arrow')) return;
+  piltaster.add(e.code); e.preventDefault();
+});
+addEventListener('keyup', e => piltaster.delete(e.code));
+addEventListener('blur', () => piltaster.clear());
+function oppdaterPiltaster(dt) {
+  if (!piltaster.size) return;
+  const inn = (piltaster.has('ArrowUp') ? 1 : 0) - (piltaster.has('ArrowDown') ? 1 : 0);
+  if (inn) zoomMot(innerWidth / 2, innerHeight / 2, -inn * 260 * dt);
+  const side = (piltaster.has('ArrowRight') ? 1 : 0) - (piltaster.has('ArrowLeft') ? 1 : 0);
+  if (side) {
+    const høyre = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+    const fart = Math.max(30, camera.position.distanceTo(controls.target)) * 0.4 * dt;
+    camera.position.addScaledVector(høyre, side * fart);
+    controls.target.addScaledVector(høyre, side * fart);
+  }
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); merkeRenderer.setSize(innerWidth, innerHeight);
+});
+
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x4a5a3a, 0.9);
+scene.add(hemi);
+const sol = new THREE.DirectionalLight(0xffffff, 2.2);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -1300, right: 1300, top: 1300, bottom: -1300, near: 10, far: 5000 });
+sol.shadow.bias = -0.0008;
+scene.add(sol, sol.target);
+
+// Liten tilfeldig-generator med frø, så husene får samme farge hver gang
+let frø = 7;
+const tilf = () => (frø = (frø * 16807) % 2147483647) / 2147483647;
+
+const tilXZ = (lat, lon) => [(lon - LON0) * D.kx, -(lat - LAT0) * D.kz];
+// ── Ekte fjell og fjorder (se bergen.js) ─────────────────────
+lagTerreng(scene);
+
+// ── Flater: gress, vann, lekeplasser ─────────────────────────
+function flate(polys, farge, y) {
+  const geos = [];
+  for (const p of polys) {
+    const shape = new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const g = new THREE.ShapeGeometry(shape);
+    g.rotateX(-Math.PI / 2); g.translate(0, y, 0);
+    geos.push(g);
+  }
+  const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color: farge, roughness: 0.9 }));
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+const gress = flate(D.gress, 0x6f9a55, 0.04);
+flate(D.vann, 0x3b6d8f, 0.05).material.roughness = 0.2;
+flate(D.lekeplasser.map(l => l.p), 0xd9b77a, 0.06);
+
+// ── Veier ────────────────────────────────────────────────────
+function bånd(linjer, breddeFn, yFn) {
+  const pos = [];
+  for (const l of linjer) {
+    const p = l.p, w = breddeFn(l) / 2, y = yFn(l);
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i], [bx, bz] = p[i + 1];
+      const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
+      const nx = -dz / L * w, nz = dx / L * w;
+      // utenfor det flate kartet følger veien bakken, i korte biter
+      const biter = bakkeY(ax, az) || bakkeY(bx, bz) ? Math.ceil(L / 20) : 1;
+      for (let k = 0; k < biter; k++) {
+        const x1 = ax + dx * k / biter, z1 = az + dz * k / biter, x2 = ax + dx * (k + 1) / biter, z2 = az + dz * (k + 1) / biter;
+        const y1 = y + bakkeY(x1, z1), y2 = y + bakkeY(x2, z2);
+        pos.push(x1 + nx, y1, z1 + nz, x2 + nx, y2, z2 + nz, x2 - nx, y2, z2 - nz,
+                 x1 + nx, y1, z1 + nz, x2 - nx, y2, z2 - nz, x1 - nx, y1, z1 - nz);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  // sørg for at normalene peker opp
+  const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  return g;
+}
+const alleVeier = [...D.veier, ...B.veier];
+const STOR = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service']);
+const veiMat = new THREE.MeshStandardMaterial({ color: 0x3d4045, roughness: 0.85 });
+const stiMat = new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 });
+const veier = new THREE.Mesh(bånd(alleVeier.filter(v => STOR.has(v.k)), v => v.w, v => v.k === 'service' ? 0.08 : 0.1), veiMat);
+const stier = new THREE.Mesh(bånd(alleVeier.filter(v => !STOR.has(v.k)), v => v.w, () => 0.07), stiMat);
+veier.receiveShadow = stier.receiveShadow = true;
+scene.add(veier, stier);
+
+// ── Bybanesporet ─────────────────────────────────────────────
+const synligeSpor = [...B.bybane, ...B.jernbane].filter(s => !s.tunnel);
+const sporMesh = new THREE.Mesh(bånd(synligeSpor, () => 3.2, () => 0.14),
+  new THREE.MeshStandardMaterial({ color: 0x5b4a3c, roughness: 1 }));
+const skinneMesh = new THREE.Mesh(bånd(synligeSpor, () => 1.5, () => 0.17),
+  new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.35 }));
+sporMesh.receiveShadow = true;
+scene.add(sporMesh, skinneMesh);
+// Alle sporbiter (også i tunnel) brukes til å legge trikker og tog nøyaktig på skinnene
+const nærmesteSpor = lagSporIndeks(B.bybane), nærmesteTogspor = lagSporIndeks(B.jernbane);
+
+// ── Husene ───────────────────────────────────────────────────
+function vindusTekstur(lys) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = lys ? '#000' : '#fff'; g.fillRect(0, 0, 256, 256);
+  frø = lys ? 99 : 7;
+  for (let rad = 0; rad < 8; rad++) for (let kol = 0; kol < 8; kol++) {
+    const x = kol * 32 + 9, y = rad * 32 + 8;
+    if (lys) {
+      if (tilf() < 0.42) { g.fillStyle = tilf() < 0.8 ? '#ffd58a' : '#bfe0ff'; g.fillRect(x, y, 14, 17); }
+    } else { g.fillStyle = '#56606c'; g.fillRect(x, y, 14, 17); }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 24, 1 / 24); // ett vindu per 3 meter
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const FARGER = {
+  house: [0xf3efe6, 0xeadfb8, 0xc9573f, 0xdfe6ea, 0xf1d98c, 0xb9c8b2],
+  semidetached_house: [0xf3efe6, 0xeadfb8, 0xc9573f, 0xdfe6ea],
+  terrace: [0xf3efe6, 0xd9c9a3, 0xc9573f, 0xe8e2d4],
+  apartments: [0xd8cfc0, 0xc79a7c, 0xe6e0d4, 0xb4a58f, 0xa65a45],
+  garage: [0x9a9a96], shed: [0x8a6b50, 0xa44a36],
+};
+function delGeometri(geo, start, antall, farge) {
+  const g = new THREE.BufferGeometry();
+  for (const navn of ['position', 'normal', 'uv']) {
+    const a = geo.attributes[navn];
+    g.setAttribute(navn, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + antall) * a.itemSize), a.itemSize));
+  }
+  const col = new Float32Array(antall * 3);
+  for (let i = 0; i < antall; i++) { col[i * 3] = farge.r; col[i * 3 + 1] = farge.g; col[i * 3 + 2] = farge.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+const vegger = [], tak = [];
+frø = 7;
+for (const hus of [...D.hus, ...B.hus]) {
+  try {
+    const bunn = Math.min(...hus.p.map(q => bakkeY(...q))), helling = Math.max(...hus.p.map(q => bakkeY(...q))) - bunn;
+    const shape = new THREE.Shape(hus.p.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: (["roof", "transportation"].includes(hus.k) ? Math.min(hus.h, 4.5) : hus.h) + helling, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, bunn, 0);
+    const liste = FARGER[hus.k] || [0xd6d0c4, 0xbcb6aa, 0xe2ddd2];
+    const veggFarge = new THREE.Color(liste[Math.floor(tilf() * liste.length)]);
+    const takFarge = new THREE.Color().setHSL(0.06, 0.08, 0.22 + tilf() * 0.12);
+    const [g0, g1] = geo.groups;
+    tak.push(delGeometri(geo, g0.start, g0.count, takFarge));
+    vegger.push(delGeometri(geo, g1.start, g1.count, veggFarge));
+  } catch (e) { /* hopp over rare former */ }
+}
+const veggMat = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.85, map: vindusTekstur(false),
+  emissive: 0xffffff, emissiveMap: vindusTekstur(true), emissiveIntensity: 0,
+});
+const takMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, color: 0xffffff });
+const veggMesh = new THREE.Mesh(mergeGeometries(vegger), veggMat);
+const takMesh = new THREE.Mesh(mergeGeometries(tak), takMat);
+for (const m of [veggMesh, takMesh]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+
+// ── Gatelys ──────────────────────────────────────────────────
+lagTogstasjon(scene);
+const lyspunkter = [];
+for (const v of alleVeier) {
+  if (!['primary', 'secondary', 'tertiary', 'residential', 'trunk', 'unclassified'].includes(v.k)) continue;
+  let igjen = 15;
+  for (let i = 0; i < v.p.length - 1; i++) {
+    const [x1, z1] = v.p[i], [x2, z2] = v.p[i + 1];
+    const L = Math.hypot(x2 - x1, z2 - z1);
+    while (igjen < L) {
+      const t = igjen / L, nx = -(z2 - z1) / L, nz = (x2 - x1) / L, side = v.w / 2 + 1.5;
+      lyspunkter.push([x1 + (x2 - x1) * t + nx * side, z1 + (z2 - z1) * t + nz * side]);
+      igjen += 38;
+    }
+    igjen -= L;
+  }
+}
+const stolpe = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.2, 7, 5),
+  new THREE.MeshStandardMaterial({ color: 0x555a60 }), lyspunkter.length);
+const lampeMat = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffc46b, emissiveIntensity: 0 });
+const lampe = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 8, 6), lampeMat, lyspunkter.length);
+const glødTekstur = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,200,120,0.9)'); gr.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const glødMat = new THREE.MeshBasicMaterial({ map: glødTekstur, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
+const glødGeo = new THREE.PlaneGeometry(18, 18); glødGeo.rotateX(-Math.PI / 2);
+const glød = new THREE.InstancedMesh(glødGeo, glødMat, lyspunkter.length);
+{
+  const m = new THREE.Matrix4();
+  lyspunkter.forEach(([x, z], i) => {
+    const y = bakkeY(x, z);
+    stolpe.setMatrixAt(i, m.makeTranslation(x, y + 3.5, z));
+    lampe.setMatrixAt(i, m.makeTranslation(x, y + 7.2, z));
+    glød.setMatrixAt(i, m.makeTranslation(x, y + 0.25, z));
+  });
+}
+for (const m of [stolpe, lampe, glød]) m.frustumCulled = false;
+scene.add(stolpe, lampe, glød);
+
+// ── Merkelapper ──────────────────────────────────────────────
+function merkelapp(html, klasse, x, y, z, vedKlikk) {
+  const el = document.createElement('div');
+  el.className = 'merke ' + (klasse || '');
+  el.innerHTML = html;
+  if (vedKlikk) el.addEventListener('click', vedKlikk);
+  const o = new CSS2DObject(el);
+  o.position.set(x, y, z);
+  scene.add(o);
+  return { el, obj: o };
+}
+for (const s of BYBANESTOPP) {
+  // perrongtak på alle bybanestoppene (navneskiltene lages i bergen.js)
+  const nær = nærmesteSpor(s.x, s.z);
+  if (!nær || nær.tunnel) continue;
+  const tak = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 30), new THREE.MeshStandardMaterial({ color: 0xdddddd }));
+  tak.position.set(s.x, s.y + 4.4, s.z); tak.castShadow = true;
+  tak.rotation.y = Math.atan2(nær.retning[0], nær.retning[1]);
+  scene.add(tak);
+}
+
+// ── Kiwi (to butikker) ──────────────────────────────────────
+const info = document.getElementById('info');
+const tilMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const dagNavn = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+const datoNøkkel = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function kiwiTider(b, d) { const k = datoNøkkel(d); return k in b.spesial ? b.spesial[k] : b.tider[d.getDay()]; }
+function kiwiStatus(b, naa) {
+  const t = kiwiTider(b, naa), min = naa.getHours() * 60 + naa.getMinutes();
+  if (t && min >= tilMin(t[0]) && min < tilMin(t[1])) return { aapen: true, tekst: `Åpent til ${t[1]}` };
+  if (t && min < tilMin(t[0])) return { aapen: false, tekst: `Stengt – åpner ${t[0]}` };
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(naa); d.setDate(d.getDate() + i);
+    const n = kiwiTider(b, d);
+    if (n) return { aapen: false, tekst: `Stengt – åpner ${i === 1 ? 'i morgen' : dagNavn[d.getDay()]} ${n[0]}` };
+  }
+  return { aapen: false, tekst: 'Stengt' };
+}
+function visKiwi(b) {
+  const rader = [1, 2, 3, 4, 5, 6, 0].map(d => {
+    const t = b.tider[d];
+    return `<tr><td>${dagNavn[d][0].toUpperCase() + dagNavn[d].slice(1)}</td><td>${t ? t[0] + '–' + t[1] : 'Stengt'}</td></tr>`;
+  }).join('');
+  info.innerHTML = `<button class="lukk">✕</button><h3>${b.navn}</h3>
+    <div style="margin-bottom:8px">${kiwiStatus(b, new Date()).tekst}</div><table>${rader}</table>
+    ${b.ekstra ? `<div class="merknad" style="opacity:0.85">${b.ekstra}</div>` : ''}
+    ${b.mat ? `<h3 style="margin:12px 0 4px;font-size:15px">🍽️ Hvor kan vi spise?</h3>
+      <table class="mat">${b.mat.map(([type, steder]) => `<tr><td style="white-space:nowrap;vertical-align:top;padding-right:8px">${type}</td><td style="text-align:left">${steder}</td></tr>`).join('')}</table>` : ''}
+    ${Object.keys(b.spesial).length ? `<div class="merknad" style="opacity:0.85">🎄 ${Object.entries(b.spesial)
+        .filter(([d]) => d >= datoNøkkel(new Date())).slice(0, 8)
+        .map(([d, t]) => `${Number(d.slice(8))}.${Number(d.slice(5, 7))}: ${t ? t[0] + '–' + t[1] : 'stengt'}`).join(' · ')}</div>` : ''}
+    <div class="merknad">Kilde: ${b.kilde}. Dobbeltsjekk at det stemmer.</div>`;
+  info.style.display = 'block';
+  info.querySelector('.lukk').onclick = () => info.style.display = 'none';
+}
+const nærMerker = []; // skilt som skjules når vi er langt unna
+for (const b of KIWI_BUTIKKER) {
+  const [x, z] = b.ll ? tilXZ(...b.ll) : D.steder[b.nøkkel].pos, y = bakkeY(x, z);
+  b.lys = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x36e06b, emissiveIntensity: 2 }));
+  b.lys.position.set(x, y + 20, z);
+  b.punktlys = new THREE.PointLight(0x36e06b, 2000, 80, 1.6);
+  b.punktlys.position.set(x, y + 22, z);
+  scene.add(b.lys, b.punktlys);
+  b.merke = merkelapp('', '', x, y + 30, z, () => visKiwi(b));
+  nærMerker.push(b.merke);
+  b.sist = '';
+}
+function oppdaterKiwi(naa) {
+  for (const b of KIWI_BUTIKKER) {
+    const st = kiwiStatus(b, naa);
+    const html = `<div class="kiwi"><span class="lampe ${st.aapen ? 'aapen' : 'stengt'}"></span><div>${b.ikon} ${b.navn}<small>${st.tekst}</small></div></div>`;
+    if (html !== b.sist) { b.merke.el.innerHTML = html; b.sist = html; }
+    const farge = st.aapen ? 0x36e06b : 0xff3b3b;
+    b.lys.material.emissive.setHex(farge); b.punktlys.color.setHex(farge);
+  }
+}
+
+// ── Vær ──────────────────────────────────────────────────────
+const VAERNAVN = {
+  clearsky: 'Klarvær', fair: 'Lettskyet', partlycloudy: 'Delvis skyet', cloudy: 'Skyet', fog: 'Tåke',
+  lightrain: 'Lett regn', rain: 'Regn', heavyrain: 'Kraftig regn',
+  lightrainshowers: 'Lette regnbyger', rainshowers: 'Regnbyger', heavyrainshowers: 'Kraftige regnbyger',
+  lightsleet: 'Lett sludd', sleet: 'Sludd', heavysleet: 'Kraftig sludd',
+  lightsleetshowers: 'Lette sluddbyger', sleetshowers: 'Sluddbyger', heavysleetshowers: 'Kraftige sluddbyger',
+  lightsnow: 'Lett snø', snow: 'Snø', heavysnow: 'Kraftig snø',
+  lightsnowshowers: 'Lette snøbyger', snowshowers: 'Snøbyger', heavysnowshowers: 'Kraftige snøbyger',
+};
+function tolkSymbol(kode) {
+  const k = (kode || 'cloudy').replace(/_(day|night|polartwilight)$/, '');
+  const torden = k.endsWith('andthunder');
+  const base = k.replace('andthunder', '');
+  const navn = (VAERNAVN[base] || base) + (torden ? ' og torden' : '');
+  const type = base.includes('snow') ? 'sno' : base.includes('sleet') ? 'sludd' : base.includes('rain') ? 'regn' : null;
+  const styrke = base.startsWith('light') ? 0.4 : base.startsWith('heavy') ? 1.6 : 1;
+  return { navn, type, styrke, torden, taake: base === 'fog' };
+}
+let ekteVaer = null;
+const vaerSted = { navn: 'Bergen stasjon', x: -724, z: -1827, lat: 60.39, lon: 5.33 };
+async function hentVaer() {
+  try {
+    const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${vaerSted.lat.toFixed(2)}&lon=${vaerSted.lon.toFixed(2)}`);
+    const j = await r.json();
+    const ts = j.properties.timeseries[0];
+    const d = ts.data.instant.details;
+    const n1 = ts.data.next_1_hours || ts.data.next_6_hours;
+    ekteVaer = { temp: d.air_temperature, sky: d.cloud_area_fraction, vind: d.wind_speed,
+      vindFra: d.wind_from_direction, nedbør: n1?.details?.precipitation_amount ?? 0, symbol: n1?.summary?.symbol_code };
+  } catch (e) { console.warn('Fikk ikke hentet vær', e); }
+  oppdaterVaer();
+}
+// Flytter man seg langt, hentes været for det nye stedet
+let sistSett = [0, 0];
+function sjekkVaerSted() {
+  const { x, z } = controls.target, ro = Math.hypot(x - sistSett[0], z - sistSett[1]) < 400;
+  sistSett = [x, z];
+  if (!ro || Math.hypot(x - vaerSted.x, z - vaerSted.z) < 5000 || kameraHøyde > 40000) return;
+  const s = nærmesteStopp(x, z);
+  Object.assign(vaerSted, { navn: s.navn, x, z, lat: s.lat, lon: s.lon });
+  hentVaer();
+}
+let vaer = { temp: 5, sky: 80, vind: 3, vindFra: 200, nedbør: 0, symbol: 'cloudy', tolk: tolkSymbol('cloudy') };
+function oppdaterVaer() {
+  const v = ekteVaer || vaer;
+  vaer = { ...v, tolk: tolkSymbol(v.symbol) };
+  document.getElementById('grader').textContent = `${vaer.temp.toFixed(1).replace('.', ',')}°`;
+  document.getElementById('vaertekst').textContent = `${vaer.tolk.navn} · ${vaerSted.navn}`;
+  const retning = ['nord', 'nordøst', 'øst', 'sørøst', 'sør', 'sørvest', 'vest', 'nordvest'][Math.round(vaer.vindFra / 45) % 8];
+  document.getElementById('vaerdetaljer').textContent =
+    `Vind ${vaer.vind.toFixed(1).replace('.', ',')} m/s fra ${retning} · ${vaer.nedbør.toFixed(1).replace('.', ',')} mm neste time`;
+  // Snøgrensa regnes ut fra temperaturen (ca. 0,65° kaldere per 100 meter opp)
+  const moh = Math.max(0, terrengHøyde(vaerSted.x, vaerSted.z));
+  fargTerreng(vaer.tolk.type === 'sno' && moh < 100 ? -100 : Math.max(-100, moh + (vaer.temp - 0.5) * 154));
+  // snø på takene: skru av husfargene og gjør takene hvite
+  takMat.vertexColors = vaer.tolk.type !== 'sno';
+  takMat.color.set(vaer.tolk.type === 'sno' ? 0xeef2f7 : 0xffffff);
+  takMat.needsUpdate = true;
+  snøTak = vaer.tolk.type === 'sno';
+  gress.material.color.set(snøTak ? 0xe9eef3 : 0x6f9a55);
+  const vått = vaer.tolk.type === 'regn' || vaer.tolk.type === 'sludd';
+  veiMat.roughness = vått ? 0.35 : 0.85; veiMat.metalness = vått ? 0.25 : 0;
+  veiMat.color.set(snøTak ? 0x8a8f96 : vått ? 0x2b2e33 : 0x3d4045);
+}
+let snøTak = false;
+
+// Regn og snø: partikler rundt der kameraet ser
+const MAKS_REGN = 9000, MAKS_SNØ = 6000, BOKS = 700, TOPP = 320;
+const regnPos = new Float32Array(MAKS_REGN * 6);
+const regnGeo = new THREE.BufferGeometry();
+regnGeo.setAttribute('position', new THREE.BufferAttribute(regnPos, 3));
+const regn = new THREE.LineSegments(regnGeo, new THREE.LineBasicMaterial({ color: 0xaecbe8, transparent: true, opacity: 0.55 }));
+regn.frustumCulled = false; scene.add(regn);
+const regnDråper = [];
+for (let i = 0; i < MAKS_REGN; i++) regnDråper.push([Math.random() * BOKS - BOKS / 2, Math.random() * 700, Math.random() * BOKS - BOKS / 2]);
+const snøPos = new Float32Array(MAKS_SNØ * 3);
+const snøGeo = new THREE.BufferGeometry();
+snøGeo.setAttribute('position', new THREE.BufferAttribute(snøPos, 3));
+const snøTekstur = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
+})();
+const snø = new THREE.Points(snøGeo, new THREE.PointsMaterial({ size: 3, map: snøTekstur, transparent: true, depthWrite: false }));
+snø.frustumCulled = false; scene.add(snø);
+const snøFnugg = [];
+for (let i = 0; i < MAKS_SNØ; i++) snøFnugg.push([Math.random() * BOKS - BOKS / 2, Math.random() * 700, Math.random() * BOKS - BOKS / 2, Math.random() * 6.28]);
+
+// Skyer
+const skyTekstur = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 14; i++) {
+    const x = 30 + Math.random() * 68, y = 40 + Math.random() * 48, r = 18 + Math.random() * 26;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  }
+  return new THREE.CanvasTexture(c);
+})();
+const skyer = [];
+for (let i = 0; i < 70; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: skyTekstur, transparent: true, depthWrite: false, fog: false }));
+  const str = 500 + Math.random() * 700;
+  s.scale.set(str, str * 0.45, 1);
+  s.position.set(Math.random() * 6000 - 3000, 520 + Math.random() * 260, Math.random() * 6000 - 3000);
+  s.userData.y = s.position.y; scene.add(s); skyer.push(s);
+}
+
+// ── Sola: hvor står den akkurat nå over Kronstad? ───────────
+function solPosisjon(dato) {
+  const rad = Math.PI / 180;
+  const n = dato.getTime() / 86400000 + 2440587.5 - 2451545.0;
+  const L = (280.46 + 0.9856474 * n) % 360, g = (357.528 + 0.9856003 * n) % 360 * rad;
+  const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, eps = (23.439 - 4e-7 * n) * rad;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dek = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const H = ((280.46061837 + 360.98564736629 * n + LON0) * rad - ra);
+  const lat = LAT0 * rad;
+  const høyde = Math.asin(Math.sin(lat) * Math.sin(dek) + Math.cos(lat) * Math.cos(dek) * Math.cos(H));
+  const asimut = Math.atan2(-Math.sin(H), Math.tan(dek) * Math.cos(lat) - Math.sin(lat) * Math.cos(H));
+  return { høyde, asimut };
+}
+const fargeNatt = new THREE.Color(0x0a1024), fargeSkumring = new THREE.Color(0x46507a),
+  fargeDag = new THREE.Color(0x8fbbe6), fargeGraa = new THREE.Color(0xa7adb5), tmpFarge = new THREE.Color();
+let lynTid = 0;
+function oppdaterLys(dato, dt) {
+  const { høyde, asimut } = solPosisjon(dato);
+  const grader = høyde * 180 / Math.PI;
+  const dag = THREE.MathUtils.smoothstep(grader, -7, 5);
+  const skumring = THREE.MathUtils.smoothstep(grader, -14, -2) * (1 - dag);
+  const sky = vaer.sky / 100, taake = vaer.tolk.taake ? 1 : 0;
+  const nedbør = vaer.tolk.type ? Math.min(1, vaer.nedbør / 3 + 0.3) : 0;
+  // himmelfarge
+  tmpFarge.copy(fargeNatt).lerp(fargeSkumring, skumring).lerp(fargeDag, dag);
+  const graa = Math.min(1, sky * 0.7 + nedbør * 0.3 + taake);
+  tmpFarge.lerp(fargeGraa.clone().multiplyScalar(0.25 + 0.75 * dag), graa * 0.8);
+  // lyn!
+  if (vaer.tolk.torden) {
+    if (lynTid <= 0 && Math.random() < dt * 0.25) lynTid = 0.35;
+    if (lynTid > 0) { lynTid -= dt; if (Math.sin(lynTid * 60) > 0) tmpFarge.setRGB(0.9, 0.92, 1); }
+  }
+  scene.background = tmpFarge.clone();
+  scene.fog.color.copy(tmpFarge);
+  const sikt = Math.max(1, kameraHøyde / 700); // høyere oppe ser vi lenger
+  scene.fog.near = (taake ? 40 : 1800 - nedbør * 800) * sikt;
+  scene.fog.far = (taake ? 520 : 17000 - nedbør * 9000 - sky * 3000) * sikt;
+  // sollys
+  const r = 3000;
+  const retning = new THREE.Vector3(Math.sin(asimut) * Math.cos(høyde), Math.max(Math.sin(høyde), 0.03), -Math.cos(asimut) * Math.cos(høyde)).normalize();
+  sol.position.copy(controls.target).addScaledVector(retning, r);
+  sol.target.position.copy(controls.target);
+  sol.intensity = dag * (2.6 - graa * 2.0) + (lynTid > 0 ? 3 : 0);
+  sol.color.setHSL(0.09, 0.6 * (1 - graa), 0.5 + 0.5 * THREE.MathUtils.smoothstep(grader, 0, 20));
+  hemi.intensity = 0.12 + dag * (2.3 - graa * 0.5) + skumring * 0.15 + (lynTid > 0 ? 2 : 0);
+  hemi.color.copy(tmpFarge).lerp(new THREE.Color(0xffffff), 0.4);
+  // gatelys og vinduer når det er mørkt
+  const mørkt = 1 - THREE.MathUtils.smoothstep(grader, -4, 3) * (1 - graa * 0.4);
+  const lys = THREE.MathUtils.clamp(mørkt * 1.15 - 0.1, 0, 1);
+  veggMat.emissiveIntensity = lys * 1.1;
+  lampeMat.emissiveIntensity = lys * 4;
+  glødMat.opacity = lys * 0.7;
+  renderer.toneMappingExposure = 0.85 + (1 - dag) * 0.35;
+  for (const s of skyer) {
+    s.material.opacity = Math.min(1, sky * 1.1) * (0.35 + dag * 0.65) * (1 - THREE.MathUtils.smoothstep(kameraHøyde, 600, 1800));
+    s.visible = s.material.opacity > 0.01;
+    for (const a of ['x', 'z']) s.position[a] -= Math.round((s.position[a] - controls.target[a]) / 6000) * 6000;
+    s.position.y = s.userData.y + bakkeNivå;
+    s.material.color.copy(tmpFarge).lerp(new THREE.Color(0xffffff), 0.25 + dag * 0.4);
+  }
+  return grader;
+}
+
+function oppdaterNedbør(dt, tid) {
+  const type = kameraHøyde < 2500 ? vaer.tolk.type : null;
+  const mengde = type ? Math.min(1, (vaer.nedbør + 0.4) / 4) * vaer.tolk.styrke : 0;
+  // regnet faller i en boks mellom kameraet og det vi ser på, så det synes godt
+  const sentrum = camera.position.clone().lerp(controls.target, 0.3);
+  const topp = Math.min(Math.max(TOPP, camera.position.y - bakkeNivå + 60), 1000);
+  const vindRad = (vaer.vindFra + 180) * Math.PI / 180;
+  const vx = Math.sin(vindRad) * vaer.vind, vz = -Math.cos(vindRad) * vaer.vind;
+  // regn (og sludd)
+  const nRegn = type === 'regn' || type === 'sludd' ? Math.floor(MAKS_REGN * Math.min(1, mengde * (type === 'sludd' ? 0.5 : 1))) : 0;
+  for (let i = 0; i < nRegn; i++) {
+    const d = regnDråper[i];
+    d[1] -= 38 * dt; d[0] += vx * dt; d[2] += vz * dt;
+    if (d[1] < 0) { d[1] = topp * Math.random() * 0.2 + topp * 0.8; d[0] = Math.random() * BOKS - BOKS / 2; d[2] = Math.random() * BOKS - BOKS / 2; }
+    const x = sentrum.x + d[0], z = sentrum.z + d[2], o = i * 6;
+    regnPos[o] = x; regnPos[o + 1] = d[1] + bakkeNivå; regnPos[o + 2] = z;
+    const lengde = 2.5 + camera.position.distanceTo(controls.target) / 220;
+    regnPos[o + 3] = x - vx * 0.08 * lengde; regnPos[o + 4] = d[1] + lengde + bakkeNivå; regnPos[o + 5] = z - vz * 0.08 * lengde;
+  }
+  regnGeo.setDrawRange(0, nRegn * 2);
+  regnGeo.attributes.position.needsUpdate = true;
+  // snø (og litt i sludd)
+  const nSnø = type === 'sno' ? Math.floor(MAKS_SNØ * Math.min(1, mengde)) : type === 'sludd' ? Math.floor(MAKS_SNØ * 0.3) : 0;
+  for (let i = 0; i < nSnø; i++) {
+    const f = snøFnugg[i];
+    f[1] -= 2.2 * dt;
+    f[0] += (vx * 0.6 + Math.sin(tid * 1.3 + f[3]) * 0.8) * dt;
+    f[2] += (vz * 0.6 + Math.cos(tid * 1.1 + f[3]) * 0.8) * dt;
+    if (f[1] < 0) { f[1] = topp * Math.random() * 0.2 + topp * 0.8; f[0] = Math.random() * BOKS - BOKS / 2; f[2] = Math.random() * BOKS - BOKS / 2; }
+    const o = i * 3;
+    snøPos[o] = sentrum.x + f[0]; snøPos[o + 1] = f[1] + bakkeNivå; snøPos[o + 2] = sentrum.z + f[2];
+  }
+  snøGeo.setDrawRange(0, nSnø);
+  snøGeo.attributes.position.needsUpdate = true;
+}
+
+// ── Bybanen i sanntid (Entur) ────────────────────────────────
+function dekodPolyline(str) {
+  let i = 0, lat = 0, lon = 0; const ut = [];
+  while (i < str.length) {
+    for (const del of [0, 1]) {
+      let b, skift = 0, res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << skift; skift += 5; } while (b >= 0x20);
+      const v = res & 1 ? ~(res >> 1) : res >> 1;
+      if (del === 0) lat += v; else lon += v;
+    }
+    ut.push(tilXZ(lat / 1e5, lon / 1e5));
+  }
+  return ut;
+}
+function lagSti(punkter) {
+  // finere punkter, og lengde langs strekningen
+  const p = [], s = [];
+  let sum = 0;
+  for (let i = 0; i < punkter.length; i++) {
+    if (i > 0) {
+      const [x0, z0] = punkter[i - 1], [x1, z1] = punkter[i];
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(L / 8));
+      for (let k = 1; k <= n; k++) { p.push([x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n]); sum += L / n; s.push(sum); }
+    } else { p.push(punkter[0]); s.push(0); }
+  }
+  return { p, s, lengde: sum };
+}
+function stiPunkt(sti, d) {
+  d = THREE.MathUtils.clamp(d, 0, sti.lengde);
+  let lo = 0, hi = sti.s.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sti.s[m] < d) lo = m; else hi = m; }
+  const f = (d - sti.s[lo]) / ((sti.s[hi] - sti.s[lo]) || 1);
+  const [x0, z0] = sti.p[lo], [x1, z1] = sti.p[hi];
+  const L = Math.hypot(x1 - x0, z1 - z0) || 1;
+  return { x: x0 + (x1 - x0) * f, z: z0 + (z1 - z0) * f, dx: (x1 - x0) / L, dz: (z1 - z0) / L };
+}
+function avstandPåSti(sti, x, z) {
+  let best = 0, bestD = Infinity;
+  sti.p.forEach(([px, pz], i) => { const d = (px - x) ** 2 + (pz - z) ** 2; if (d < bestD) { bestD = d; best = sti.s[i]; } });
+  return best;
+}
+
+const turer = new Map(); // serviceJourney-id → { sti, stopp[], linje, mål, modell }
+let valgtBanestopp = BYBANESTOPP.find(s => s.navn === 'Nonneseter'), baneAvganger = [], togAvganger = [];
+async function gql(query) {
+  const r = await fetch(ENTUR, { method: 'POST', headers: { 'Content-Type': 'application/json', 'ET-Client-Name': KLIENT }, body: JSON.stringify({ query }) });
+  return (await r.json()).data;
+}
+const TOGFELT = 'numberOfDepartures: 60, timeRange: 21600, whiteListedModes: [rail]', BANEFELT = 'numberOfDepartures: 150, timeRange: 7200, whiteListedModes: [tram]';
+async function hentTavler() { // avgangene i panelet nede til venstre
+  const felt = `expectedDepartureTime realtime cancellation destinationDisplay { frontText } serviceJourney { id line { publicCode } }`;
+  try {
+    const d = await gql(`{ b: stopPlace(id: "${valgtBanestopp.id}") { estimatedCalls(numberOfDepartures: 12, whiteListedModes: [tram]) { ${felt} } }
+      t: stopPlace(id: "NSR:StopPlace:59983") { estimatedCalls(numberOfDepartures: 8, whiteListedModes: [rail]) { ${felt} } } }`);
+    const tilListe = sp => sp.estimatedCalls.map(c => ({ tid: new Date(c.expectedDepartureTime), linje: c.serviceJourney.line.publicCode,
+      mål: c.destinationDisplay.frontText, sanntid: c.realtime, innstilt: c.cancellation }));
+    baneAvganger = tilListe(d.b); togAvganger = tilListe(d.t);
+  } catch (e) { console.warn('Fikk ikke hentet avganger', e); }
+}
+async function hentBybanen() { // alle trikker på hele linje 1 og 2, og alle tog i Vestland
+  try {
+    const felt = `serviceJourney { id line { publicCode } } destinationDisplay { frontText }`;
+    const fra = min => new Date(Date.now() - min * 60000).toISOString();
+    const spør = (navn, id, args, min) => `${navn}: stopPlace(id: "NSR:StopPlace:${id}") { estimatedCalls(${args}, startTime: "${fra(min)}") { ${felt} } }`;
+    const d = await gql(`{ ${spør('k', 31374, BANEFELT, 60)} ${spør('n', 58541, BANEFELT, 60)} ${spør('b', 59983, TOGFELT, 180)} ${spør('v', 59958, TOGFELT, 180)} ${spør('f', 58927, TOGFELT, 180)} ${spør('m', 222, TOGFELT, 180)} }`);
+    const funnet = new Map();
+    for (const [n, sp] of Object.entries(d)) for (const c of sp?.estimatedCalls || [])
+      if (!funnet.has(c.serviceJourney.id)) funnet.set(c.serviceJourney.id, { linje: c.serviceJourney.line.publicCode, mål: c.destinationDisplay.frontText, tog: n !== 'k' && n !== 'n' });
+    const ider = [...funnet.keys()], svar = [];
+    const biter = []; for (let i = 0; i < ider.length; i += 20) biter.push(ider.slice(i, i + 20));
+    await Promise.all(biter.map(async bit => svar.push(...Object.values(await gql(`{ ${bit.map((id, i) => `t${i}: serviceJourney(id: "${id}") { id
+      estimatedCalls { quay { latitude longitude stopPlace { name } } expectedArrivalTime expectedDepartureTime cancellation } }`).join('\n')} }`)))));
+    // bare turene som kjører nå (eller snart) får en modell
+    const naa = Date.now(), aktive = svar.filter(t => t?.estimatedCalls.length && new Date(t.estimatedCalls[0].expectedArrivalTime) < naa + 3 * 60000 && new Date(t.estimatedCalls.at(-1).expectedDepartureTime) > naa);
+    const nye = aktive.filter(t => !turer.has(t.id)), linjer = new Map();
+    const deler = []; for (let i = 0; i < nye.length; i += 10) deler.push(nye.slice(i, i + 10));
+    await Promise.all(deler.map(async del => { for (const t of Object.values(await gql(`{ ${del.map((t, i) => `t${i}: serviceJourney(id: "${t.id}") { id pointsOnLink { points } }`).join('\n')} }`)))
+      if (t?.pointsOnLink) linjer.set(t.id, t.pointsOnLink.points); }));
+    const iBruk = new Set();
+    for (const tur of aktive) {
+      iBruk.add(tur.id);
+      let t = turer.get(tur.id);
+      if (!t) {
+        if (!linjer.has(tur.id)) continue;
+        const f = funnet.get(tur.id);
+        t = { sti: lagSti(dekodPolyline(linjer.get(tur.id))), ...f, modell: lagTrikk(f.linje, f.mål, f.tog) };
+        turer.set(tur.id, t);
+      }
+      t.stopp = tur.estimatedCalls.filter(c => !c.cancellation).map(c => {
+        const [x, z] = tilXZ(c.quay.latitude, c.quay.longitude);
+        return { ank: +new Date(c.expectedArrivalTime), avg: +new Date(c.expectedDepartureTime), s: avstandPåSti(t.sti, x, z), navn: c.quay.stopPlace.name };
+      });
+    }
+    for (const [id, t] of turer) if (!iBruk.has(id)) { fjernTrikk(t); turer.delete(id); }
+  } catch (e) { console.warn('Fikk ikke hentet Bybanen og tog', e); }
+}
+
+// Trikkemodell: fire vogner som bøyer seg i svingene
+const VOGN = 10.4;
+const vognGeo = new THREE.BoxGeometry(2.65, 3.3, VOGN - 0.4);
+const vognMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.4, metalness: 0.1 });
+const vinduMat = new THREE.MeshStandardMaterial({ color: 0x1d2530, roughness: 0.2, metalness: 0.4, emissive: 0xfff2cc, emissiveIntensity: 0 });
+const stripeMat = { '1': new THREE.MeshStandardMaterial({ color: 0xe2211c }), '2': new THREE.MeshStandardMaterial({ color: 0x0072bc }) };
+const togMat = new THREE.MeshStandardMaterial({ color: 0x0b6b47, roughness: 0.4 }), togStripe = new THREE.MeshStandardMaterial({ color: 0xd8e8df });
+function lagTrikk(linje, mål, tog) {
+  const lengde = tog ? 2.4 : 1; // togvogner er lengre
+  const g = new THREE.Group();
+  const vogner = [];
+  for (let i = 0; i < 4; i++) {
+    const v = new THREE.Group();
+    const kropp = new THREE.Mesh(vognGeo, tog ? togMat : vognMat); kropp.position.y = 2.1; kropp.castShadow = true;
+    const vindu = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.1, VOGN - 1.2), vinduMat); vindu.position.y = 2.7;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.35, VOGN - 0.6), tog ? togStripe : stripeMat[linje] || stripeMat['1']); stripe.position.y = 1.2;
+    v.add(kropp, vindu, stripe);
+    v.scale.z = lengde; v.rotation.order = 'YXZ';
+    g.add(v); vogner.push(v);
+  }
+  scene.add(g);
+  const kortMål = (mål || '').replace('Bergen ', '').replace(' terminal', '');
+  const m = merkelapp(`${linjeMerke(linje || '?', tog ? 'rail' : 'tram', 16)} ${kortMål}`, 'trikk', 0, 9, 0);
+  g.add(m.obj); m.obj.position.set(0, 9, 0);
+  return { g, vogner, merke: m, vogn: VOGN * lengde, nærmest: tog ? nærmesteTogspor : nærmesteSpor, side: tog ? 0 : 2.2 };
+}
+function fjernTrikk(t) { scene.remove(t.modell.g); t.modell.merke.el.remove(); }
+
+const ease = f => f * f * (3 - 2 * f);
+
+// ── Bybanen med GPS ──────────────────────────────────────────
+// Skyss sender ikke GPS for Bybanen ennå. Denne koden spør hvert 10. sekund.
+// Den dagen Skyss begynner å sende posisjoner, bruker modellen dem automatisk.
+const TRIKK_GPS_URL = 'https://api.entur.io/realtime/v2/vehicles/graphql';
+const trikkGPS = new Map(); // tur-id → { x, z, tid }
+let bybaneGPS = false;
+async function hentTrikkGPS() {
+  try {
+    const r = await fetch(TRIKK_GPS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'ET-Client-Name': KLIENT },
+      body: JSON.stringify({ query: `{ vehicles(codespaceId: "SKY", mode: TRAM) { serviceJourney { id } location { latitude longitude } lastUpdated } }` }) });
+    const liste = (await r.json()).data?.vehicles || [];
+    let ferske = 0;
+    for (const v of liste) {
+      if (!v.serviceJourney?.id || Date.now() - new Date(v.lastUpdated) > 2 * 60000) continue;
+      const [x, z] = tilXZ(v.location.latitude, v.location.longitude);
+      trikkGPS.set(v.serviceJourney.id, { x, z, tid: Date.now(), s: null });
+      ferske++;
+    }
+    bybaneGPS = ferske > 0;
+  } catch (e) { bybaneGPS = false; }
+}
+function plasserTrikker(naa) {
+  for (const [id, t] of turer) {
+    const st = t.stopp, M = t.modell;
+    let s = null;
+    if (st && st.length) {
+      if (naa >= st[0].ank && naa <= st[st.length - 1].avg) {
+        for (let i = 0; i < st.length; i++) {
+          if (naa >= st[i].ank && naa <= st[i].avg) { s = st[i].s; break; }
+          if (i < st.length - 1 && naa > st[i].avg && naa < st[i + 1].ank) {
+            const f = (naa - st[i].avg) / (st[i + 1].ank - st[i].avg);
+            s = st[i].s + (st[i + 1].s - st[i].s) * ease(f);
+            break;
+          }
+        }
+      }
+    }
+    // Har vi GPS for denne trikken? Da bruker vi den i stedet for rutetabellen.
+    const gps = trikkGPS.get(id);
+    if (gps && Date.now() - gps.tid < 2 * 60000) {
+      if (gps.s === null) gps.s = avstandPåSti(t.sti, gps.x, gps.z);
+      t.gpsS = t.gpsS == null ? gps.s : t.gpsS + (gps.s - t.gpsS) * 0.04; // glir mykt dit
+      s = t.gpsS;
+    } else t.gpsS = null;
+    if (s === null) { M.g.visible = false; continue; }
+    // finn hvor hver vogn står, legg den på riktig skinne (høyre spor)
+    const pkt = [];
+    let iTunnel = 0;
+    for (let k = 0; k <= 4; k++) {
+      const p = stiPunkt(t.sti, s - k * M.vogn);
+      const px = p.x - p.dz * M.side, pz = p.z + p.dx * M.side; // 2,2 m mot høyre (vi kjører på høyre side)
+      const n = M.nærmest(px, pz);
+      if (n && n.avstand < (t.tog ? 60 : 25)) { pkt.push([n.x, n.z]); if (n.tunnel) iTunnel++; }
+      else pkt.push([p.x, p.z]);
+    }
+    const synlig = iTunnel < 3 && pkt[0][0] < 124500; // tog øst for Finse er ute av Vestland
+    M.g.visible = synlig;
+    M.merke.obj.visible = synlig && camera.position.distanceTo(M.g.position) < Math.max(2500, kameraHøyde * 2);
+    if (!synlig) continue;
+    const høyder = pkt.map(q => bakkeY(...q));
+    for (let k = 0; k < 4; k++) {
+      const [x0, z0] = pkt[k], [x1, z1] = pkt[k + 1];
+      const v = M.vogner[k];
+      v.position.set((x0 + x1) / 2 - pkt[0][0], (høyder[k] + høyder[k + 1]) / 2 - høyder[0], (z0 + z1) / 2 - pkt[0][1]);
+      v.rotation.x = -Math.atan2(høyder[k] - høyder[k + 1], Math.hypot(x0 - x1, z0 - z1) || 1);
+      v.rotation.y = Math.atan2(x0 - x1, z0 - z1);
+    }
+    M.g.position.set(pkt[0][0], høyder[0] + 0.2, pkt[0][1]);
+  }
+}
+
+function tidTekst(ms) {
+  const min = Math.round(ms / 60000);
+  if (ms < 45000) return '<span class="naa">nå</span>';
+  return `${min} min`;
+}
+function visAvganger() {
+  const naa = Date.now();
+  const liste = (avg, antall, modus) => avg.filter(a => a.tid - naa > -20000 && !a.innstilt).slice(0, antall).map(a => `
+    <div class="avgang">${linjeMerke(a.linje, modus)}
+    <span class="dest">${a.mål}</span><span class="tid">${tidTekst(a.tid - naa)}</span></div>`).join('') || '<div class="avgang">Ingen avganger</div>';
+  const her = [...turer.values()].some(t => !t.tog && t.stopp?.some(s => s.navn === valgtBanestopp.navn && naa >= s.ank && naa <= s.avg));
+  document.getElementById('avganger').innerHTML =
+    (her ? `<div class="avgang naa">🚋 Står på ${valgtBanestopp.navn} akkurat nå!</div>` : '') +
+    liste(baneAvganger, 5, 'tram') + `<h3>🚆 Bergen stasjon</h3>${liste(togAvganger, 4, 'rail')}` +
+    `<div class="kildeinfo">${bybaneGPS
+      ? '🟢 GPS fra Bybanen – trikkene står der de faktisk er.'
+      : baneAvganger.some(a => a.sanntid)
+      ? '🟢 Sanntid fra Entur – trikkene følger forsinkelser.'
+      : '🕒 Skyss sender ikke sanntid for Bybanen nå, så trikkene kjører etter rutetabellen. Modellen bytter selv når Skyss begynner.'}
+      ${togAvganger.some(a => a.sanntid) ? '<br>🟢 Togene er i sanntid, med forsinkelser.' : ''}</div>`;
+}
+{
+  const valg = document.getElementById('baneValg');
+  for (const s of [...BYBANESTOPP].sort((a, b) => a.navn.localeCompare(b.navn, 'nb'))) valg.add(new Option(s.navn, s.id, false, s === valgtBanestopp));
+  valg.onchange = () => { valgtBanestopp = BYBANESTOPP.find(s => s.id === valg.value); baneAvganger = []; hentTavler(); flyTil(valgtBanestopp); };
+}
+
+// ── Landemerker ──────────────────────────────────────────────
+for (const l of [...D.steder.landemerker, { navn: 'Kronstad skole', pos: D.steder.skole.pos }].filter(l => l.navn !== 'Sletten senter')) nærMerker.push(merkelapp(`📍 ${l.navn}`, 'landemerke', l.pos[0], 45, l.pos[1]));
+
+// ── Alle stoppene i Vestland (se bergen.js) ──────────────────
+const oppdaterStopp = lagStopp(scene, s => visHoldeplass(s));
+async function visHoldeplass(h) {
+  info.innerHTML = `<button class="lukk">✕</button><h3>${h.m.includes('t') ? '🚋' : h.m.includes('r') ? '🚆' : h.m.includes('w') ? '⛴️' : '🚏'} ${h.navn}</h3><div>Henter avganger …</div>`;
+  info.style.display = 'block';
+  info.querySelector('.lukk').onclick = () => info.style.display = 'none';
+  try {
+    const d = await gql(`{ s: stopPlace(id: "${h.id}") { estimatedCalls(numberOfDepartures: 10, timeRange: 7200) {
+      expectedDepartureTime realtime destinationDisplay { frontText } serviceJourney { line { publicCode transportMode } } } } }`);
+    const rader = d.s.estimatedCalls.map(c => `<tr><td>${linjeMerke(c.serviceJourney.line.publicCode, c.serviceJourney.line.transportMode, 18)} ${c.destinationDisplay.frontText}</td>
+      <td>${c.realtime ? '<span class="sanntidprikk"></span>' : ''}${new Date(c.expectedDepartureTime).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}</td></tr>`).join('');
+    info.innerHTML = `<button class="lukk">✕</button><h3>${h.m.includes('t') ? '🚋' : h.m.includes('r') ? '🚆' : h.m.includes('w') ? '⛴️' : '🚏'} ${h.navn}</h3><table>${rader || '<tr><td>Ingen avganger de neste to timene</td></tr>'}</table>
+      <div class="merknad"><span class="sanntidprikk"></span>= sanntid · Entur</div>`;
+    info.querySelector('.lukk').onclick = () => info.style.display = 'none';
+  } catch (e) { info.querySelector('div').textContent = 'Fikk ikke hentet avganger.'; }
+}
+function linjeMerke(nr, modus, str = 24) {
+  const k = modus === 'rail' ? 'lt' : modus === 'water' ? 'lw' : modus === 'tram' ? (nr === '1' || nr === '2' ? 'l' + nr : 'lx') : 'lb';
+  return `<span class="linje ${k}" style="width:auto;min-width:${str}px;height:${str}px;padding:0 4px;font-size:${str < 22 ? 11 : 13}px">${nr ?? (modus === 'air' ? '✈️' : '–')}</span>`;
+}
+
+// ── Bussene i sanntid (GPS fra Entur) ────────────────────────
+const VEHICLES = 'https://api.entur.io/realtime/v2/vehicles/graphql';
+const BUSS_INTERVALL = 10000;
+const busser = new Map();
+let visBusser = true;
+const bussKroppGeo = new THREE.BoxGeometry(2.55, 2.9, 12);
+const bussKroppMat = new THREE.MeshStandardMaterial({ color: 0xc4161c, roughness: 0.5 });
+const bussVinduGeo = new THREE.BoxGeometry(2.6, 1.0, 11.2);
+const bussVinduMat = new THREE.MeshStandardMaterial({ color: 0x1b222b, roughness: 0.2, emissive: 0xfff2cc, emissiveIntensity: 0 });
+const båtMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.4 });
+function lagBuss(v) {
+  const g = new THREE.Group(), båt = v.mode === 'FERRY';
+  const kropp = new THREE.Mesh(bussKroppGeo, båt ? båtMat : bussKroppMat); kropp.position.y = 1.75; kropp.castShadow = true;
+  const vindu = new THREE.Mesh(bussVinduGeo, bussVinduMat); vindu.position.y = 2.3;
+  if (båt) g.scale.set(3.2, 2, 3); // båtene er større
+  g.add(kropp, vindu);
+  const mål = (v.destinationName || '').replace('skyss.no', '').replace(' terminal', '');
+  const m = merkelapp(`${linjeMerke(v.line?.publicCode || '?', båt ? 'water' : 'bus', 16)} ${mål}`, 'buss', 0, 7, 0);
+  g.add(m.obj); m.obj.position.set(0, 7, 0);
+  scene.add(g);
+  return { g, båt, merke: m, fra: new THREE.Vector3(), til: new THREE.Vector3(), t0: 0, retning: 0, sett: 0 };
+}
+async function hentBusser() {
+  if (!visBusser || kameraHøyde > 15000) return;
+  try {
+    const { x: mx, z: mz } = controls.target, R = 7000; // 7 km rundt der vi ser
+    const nvx = mx - R, nvz = mz - R, sox = mx + R, soz = mz + R;
+    const lat0 = LAT0 - soz / D.kz, lat1 = LAT0 - nvz / D.kz, lon0 = LON0 + nvx / D.kx, lon1 = LON0 + sox / D.kx;
+    const r = await fetch(VEHICLES, { method: 'POST', headers: { 'Content-Type': 'application/json', 'ET-Client-Name': KLIENT },
+      body: JSON.stringify({ query: `{ vehicles(codespaceId: "SKY", boundingBox: { minLat: ${lat0}, minLon: ${lon0}, maxLat: ${lat1}, maxLon: ${lon1} }) {
+        vehicleId mode line { publicCode } destinationName location { latitude longitude } bearing lastUpdated } }` }) });
+    const liste = (await r.json()).data.vehicles;
+    const naa = performance.now();
+    for (const v of liste) {
+      if (v.mode !== 'BUS' && v.mode !== 'FERRY') continue;
+      if (Date.now() - new Date(v.lastUpdated) > 3 * 60000) continue; // gammel posisjon: hopp over
+      const [x, z] = tilXZ(v.location.latitude, v.location.longitude);
+      let b = busser.get(v.vehicleId);
+      if (!b) {
+        b = lagBuss(v); busser.set(v.vehicleId, b);
+        b.fra.set(x, 0, z); b.til.set(x, 0, z); b.g.position.set(x, 0, z);
+        b.retning = -(v.bearing ?? 0) * Math.PI / 180; // kompassretning → vinkel i modellen
+      } else { b.fra.copy(b.g.position); b.til.set(x, 0, z); }
+      if (Math.hypot(b.til.x - b.fra.x, b.til.z - b.fra.z) > 2) b.retning = Math.atan2(b.til.x - b.fra.x, b.til.z - b.fra.z) + Math.PI;
+      b.t0 = naa; b.sett = naa;
+    }
+    for (const [id, b] of busser) if (naa - b.sett > BUSS_INTERVALL * 3) { scene.remove(b.g); b.merke.el.remove(); busser.delete(id); }
+  } catch (e) { console.warn('Fikk ikke hentet busser', e); }
+}
+const dreining = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; };
+let bildeTeller = 0;
+function oppdaterBusser(dt) {
+  const naa = performance.now();
+  bussVinduMat.emissiveIntensity = veggMat.emissiveIntensity * 1.4;
+  const sjekkAvstand = bildeTeller++ % 10 === 0;
+  for (const b of busser.values()) {
+    const f = Math.min(1, (naa - b.t0) / BUSS_INTERVALL);
+    b.g.position.lerpVectors(b.fra, b.til, f);
+    b.g.position.y = b.båt ? -3 : bakkeY(b.g.position.x, b.g.position.z);
+    b.g.rotation.y = dreining(b.g.rotation.y, b.retning, 1 - Math.exp(-4 * dt));
+    b.g.visible = visBusser;
+    if (sjekkAvstand) b.merke.obj.visible = visBusser && camera.position.distanceTo(b.g.position) < (b.båt ? 2500 : 600);
+  }
+}
+
+// ── Rutetabell (skjult bak knapp) ────────────────────────────
+const RUTE_STOPP = ['NSR:StopPlace:31374', 'NSR:StopPlace:29196', 'NSR:StopPlace:61380', 'NSR:StopPlace:29790', 'NSR:StopPlace:29206'];
+const SENTRUM = ['Byparken', 'Bergen busstasjon', 'Festplassen', 'Nonneseter', 'Olav Kyrres gate', 'Torgallmenningen', 'Kaigaten', 'Bergen sentrum'];
+let rutetabell = [], ruteFilter = 'alle', ruteÅpen = false;
+async function hentRutetabell() {
+  try {
+    const d = await gql(`{ sp: stopPlaces(ids: ${JSON.stringify(RUTE_STOPP)}) { name estimatedCalls(numberOfDepartures: 40, timeRange: 7200) {
+      expectedDepartureTime realtime cancellation stopPositionInPattern destinationDisplay { frontText }
+      serviceJourney { id line { publicCode transportMode } estimatedCalls { quay { stopPlace { name } } } } } } }`);
+    const sett = new Map();
+    for (const sp of d.sp) for (const c of sp.estimatedCalls) {
+      if (c.cancellation) continue;
+      const navn = c.serviceJourney.estimatedCalls.map(x => x.quay.stopPlace.name);
+      const videre = navn.slice(c.stopPositionInPattern + 1);
+      const mål = c.destinationDisplay.frontText;
+      const går = new Set();
+      if (videre.some(n => SENTRUM.includes(n)) || /sentrum|busstasjon|Byparken/i.test(mål)) går.add('sentrum');
+      if (videre.some(n => n.startsWith('Sletten'))) går.add('sletten');
+      if (videre.some(n => n.startsWith('Haukeland sjukehus'))) går.add('haukeland');
+      if (videre.includes('Wergeland')) går.add('wergeland');
+      const rad = { tid: new Date(c.expectedDepartureTime), linje: c.serviceJourney.line.publicCode, modus: c.serviceJourney.line.transportMode,
+        mål, fra: sp.name, sanntid: c.realtime, går };
+      const før = sett.get(c.serviceJourney.id);
+      if (!før || rad.tid < før.tid) sett.set(c.serviceJourney.id, rad); // samme tur fra to stopp: vis det første
+    }
+    rutetabell = [...sett.values()].sort((a, b) => a.tid - b.tid);
+    visRutetabell();
+  } catch (e) { console.warn('Fikk ikke hentet rutetabell', e); document.getElementById('ruteListe').textContent = 'Fikk ikke hentet rutetabellen.'; }
+}
+function visRutetabell() {
+  if (!ruteÅpen) return;
+  const naa = Date.now();
+  const rader = rutetabell.filter(r => r.tid - naa > -30000 && (ruteFilter === 'alle' || r.går.has(ruteFilter))).slice(0, 30);
+  document.getElementById('ruteListe').innerHTML = rader.map(r => `<div class="ruterad">
+      ${linjeMerke(r.linje, r.modus)}
+      <div class="hvor"><div>${r.modus === 'tram' ? '🚋' : '🚌'} ${r.mål}</div><small>fra ${r.fra}</small></div>
+      <div class="tid">${r.sanntid ? '<span class="sanntidprikk"></span>' : ''}${tidTekst(r.tid - naa)}
+        <small>${r.tid.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' })}</small></div></div>`).join('')
+    || '<div class="ruterad">Ingen avganger de neste to timene</div>';
+}
+const kontroller = document.getElementById('kontroller');
+document.getElementById('visRute').onclick = () => {
+  ruteÅpen = true;
+  document.getElementById('kontrollVisning').style.display = 'none';
+  document.getElementById('ruteVisning').style.display = '';
+  kontroller.classList.add('rute');
+  visRutetabell(); hentRutetabell();
+};
+document.getElementById('skjulRute').onclick = () => {
+  ruteÅpen = false;
+  document.getElementById('ruteVisning').style.display = 'none';
+  document.getElementById('kontrollVisning').style.display = '';
+  kontroller.classList.remove('rute');
+};
+document.querySelectorAll('[data-maal]').forEach(b => b.onclick = () => {
+  ruteFilter = b.dataset.maal;
+  document.querySelectorAll('[data-maal]').forEach(x => x.classList.toggle('valgt', x === b));
+  visRutetabell();
+});
+document.getElementById('bussPaaAv').onclick = e => {
+  visBusser = !visBusser;
+  e.target.classList.toggle('valgt', visBusser);
+  if (visBusser) hentBusser();
+};
+
+// ── Fanerad nederst (mobil) ──────────────────────────────────
+function visPanel(navn) {
+  const bane = document.getElementById('bane'), kont = document.getElementById('kontroller');
+  const varÅpen = navn === 'bane' ? bane.classList.contains('vis')
+    : navn === 'rute' ? kont.classList.contains('vis') && ruteÅpen
+    : kont.classList.contains('vis') && !ruteÅpen;
+  bane.classList.remove('vis'); kont.classList.remove('vis'); info.style.display = 'none';
+  document.querySelectorAll('[data-panel]').forEach(b => b.classList.remove('valgt'));
+  if (varÅpen) return; // trykk igjen = lukk
+  if (navn === 'bane') bane.classList.add('vis');
+  else {
+    kont.classList.add('vis');
+    document.getElementById(navn === 'rute' ? 'visRute' : 'skjulRute').click();
+  }
+  document.querySelector(`[data-panel="${navn}"]`).classList.add('valgt');
+}
+document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => visPanel(b.dataset.panel));
+
+// ── Fly til et stopp, og oppdater det som avhenger av hvor vi ser ──
+function flyTil(s) {
+  // litt foran stoppet, så det ikke havner bak panelet nederst
+  controls.target.set(s.x, s.y, s.z + 110);
+  camera.position.set(s.x, s.y + 260, s.z + 400);
+  document.getElementById('kontroller').classList.remove('vis'); document.getElementById('bane').classList.remove('vis');
+  document.querySelectorAll('[data-panel]').forEach(b => b.classList.remove('valgt'));
+  bakkeNivå = Math.max(0, terrengHøyde(controls.target.x, controls.target.z));
+  visHoldeplass(s); hentBusser();
+}
+document.getElementById('heleVestland').onclick = () => {
+  controls.target.set(25000, 0, -25000); camera.position.set(25000, 330000 * Math.max(1, 1.1 / camera.aspect), 90000);
+  bakkeNivå = Math.max(0, terrengHøyde(25000, -25000)); info.style.display = 'none';
+};
+settOppSøk(flyTil);
+function oppdaterVerden() {
+  const p = camera.position, t = controls.target;
+  t.x = THREE.MathUtils.clamp(t.x, VERDEN.x0, VERDEN.x1); t.z = THREE.MathUtils.clamp(t.z, VERDEN.z0, VERDEN.z1);
+  const nivå = Math.max(0, terrengHøyde(t.x, t.z));
+  p.y += nivå - bakkeNivå; // følg bakken opp og ned når vi flytter oss
+  t.y = bakkeNivå = nivå;
+  p.y = Math.max(p.y, terrengHøyde(p.x, p.z) + 4);
+  kameraHøyde = Math.max(1, p.y - Math.max(0, terrengHøyde(p.x, p.z)));
+  camera.near = THREE.MathUtils.clamp(kameraHøyde * 0.05, 1, 30000); camera.far = Math.min(1200000, 45000 + kameraHøyde * 8);
+  camera.updateProjectionMatrix();
+  for (const m of nærMerker) m.obj.visible = camera.position.distanceTo(m.obj.position) < 9000; // ikke i veien på Vestlandskartet
+  oppdaterStopp(camera, Math.max(p.distanceTo(t), kameraHøyde), kameraHøyde);
+}
+
+// ── Start! ───────────────────────────────────────────────────
+oppdaterVaer();
+hentVaer(); setInterval(hentVaer, 10 * 60000);
+hentBybanen(); setInterval(hentBybanen, 45000);
+hentTavler(); setInterval(hentTavler, 30000); setInterval(sjekkVaerSted, 1500);
+hentTrikkGPS(); setInterval(hentTrikkGPS, 10000);
+setInterval(visAvganger, 1000);
+hentBusser(); setInterval(hentBusser, BUSS_INTERVALL);
+hentRutetabell(); setInterval(hentRutetabell, 30000); setInterval(visRutetabell, 5000);
+
+const klokke = new THREE.Clock();
+let sisteSek = -1;
+function tegn() {
+  const dt = Math.min(klokke.getDelta(), 0.1), tid = klokke.elapsedTime;
+  const vist = new Date();
+  const grader = oppdaterLys(vist, dt);
+  oppdaterNedbør(dt, tid);
+  plasserTrikker(Date.now());
+  vinduMat.emissiveIntensity = veggMat.emissiveIntensity * 1.6;
+  const sek = vist.getSeconds();
+  if (sek !== sisteSek) {
+    sisteSek = sek;
+    oppdaterKiwi(vist);
+    document.getElementById('klokke').textContent =
+      vist.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ` · sola ${grader > 0 ? 'er oppe' : 'har gått ned'}`;
+  }
+  oppdaterBusser(dt);
+  oppdaterPiltaster(dt);
+  controls.update();
+  oppdaterVerden();
+  renderer.render(scene, camera);
+  merkeRenderer.render(scene, camera);
+  requestAnimationFrame(tegn);
+}
+window.kronstad = { camera, controls, turer, busser, D }; // for feilsøking
+tegn();
+const laster = document.getElementById('laster');
+laster.style.opacity = 0; setTimeout(() => laster.remove(), 700);
+</script>
+</body>
+</html>
