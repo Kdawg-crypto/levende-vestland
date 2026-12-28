@@ -46,7 +46,8 @@ const STIL = `
   #vei input { flex: 1; min-width: 0; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 16px; }
   #vei input::placeholder { color: rgba(255,255,255,0.6); }
   #vei .forslag { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; } #vei .forslag button { text-align: left; }
-  #vei #nyttStopp { width: 100%; padding: 8px; }
+  #vei #nyttStopp, #vei #veiLyd { width: 100%; padding: 8px; }
+  #vei #veiLyd { margin-bottom: 8px; }
   #vei .modus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; } #vei .modus button { padding: 7px 2px; font-size: 12px; }
   #vei .modus span { display: block; font-size: 20px; }
   #vei .valg { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 9px 10px; } #vei .valg b { font-size: 16px; } #vei .valg small { display: block; opacity: 0.85; margin-top: 2px; }
@@ -75,7 +76,7 @@ export function lagReise(kroker) {
     <div class="felt"><input id="veiTil" type="search" placeholder="Til: adresse eller sted" autocomplete="off" aria-label="Til"><button id="veiBytt" title="Bytt retning" aria-label="Bytt fra og til">⇅</button></div>
     <div class="forslag" id="forslagTil"></div>
     <button id="nyttStopp">➕ Legg til stopp</button>
-    <div class="modus"></div><div id="veiSvar" aria-live="polite"></div>
+    <div class="modus"></div><button id="veiLyd"></button><div id="veiSvar" aria-live="polite"></div>
     <div class="lite">Ruter: Entur. Biltid er uten kø. Ferjer har ekte avganger, men det kan være kø på kaia. Omkjøring er et forslag. Følg alltid skilt og trafikkregler. Posisjonen din sendes bare til Entur, for å finne ruta.</div>`;
   const nav = lag('div', 'panel'); nav.id = 'nav';
   nav.innerHTML = `<div class="topp"><span class="ikon"></span><div><div class="om"></div><div class="hva" aria-live="polite"></div></div></div>
@@ -290,7 +291,7 @@ export function lagReise(kroker) {
           for (let i = fra; i < p.length; i++) { const d = Math.hypot(p[i][0] - x, p[i][1] - z); if (d < bd - 0.5) { bd = d; best = i; } if (bd < 15 && d > bd + 150) break; }
           fra = best;
           if (l.videre && nr === 0) continue;
-          const [si, sv] = SVING[st.relativeDirection] || ['⬆️', 'Fortsett'], gate = st.bogusName || !st.streetName ? '' : st.streetName;
+          const [si, sv] = SVING[st.relativeDirection] || ['⬆️', 'Fortsett'], gate = st.bogusName || !st.streetName || /^(vei|gangvei|sti|path|road)$/i.test(st.streetName) ? '' : st.streetName;
           const rund = st.relativeDirection.startsWith('circle') && st.exit ? `Ta avkjøring ${st.exit} i rundkjøringen` : sv;
           steg.push({ s: s[best] ?? s0, ikon: st.relativeDirection === 'depart' ? ikon : si, tekst: st.relativeDirection === 'depart' ? `${navn}${gate ? ` langs ${gate}` : ' til ruta'}` : rund + (gate ? ` ${st.relativeDirection === 'continue' ? 'på' : 'inn på'} ${gate}` : ''), info: meter(st.distance) });
         }
@@ -370,29 +371,52 @@ export function lagReise(kroker) {
   }
 
   // ── Følg ruta med GPS ─────────────────────────────────────
-  let navPå = false, følger = false, framdrift = 0, avveie = 0, sistNyRute = 0, sagt = '', lyd = true, våken = null, film = null, framme = false;
-  const si = t => { if (!lyd || t === sagt || !window.speechSynthesis) return; sagt = t; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'nb-NO'; speechSynthesis.speak(u); };
+  let navPå = false, følger = false, framdrift = 0, avveie = 0, sistNyRute = 0, sagt = new Set(), lyd = localStorage.getItem('stemme') !== 'av', våken = null, film = null, framme = false;
+// ── Stemmen ── bruker den norske stemmen som finnes på telefonen eller maskinen
+  const tale = window.speechSynthesis; let ytring = null;
+  const stemme = () => { const v = tale?.getVoices() ?? [], norsk = v.filter(x => /^(nb|no|nn)([-_]|$)/i.test(x.lang)); return norsk.find(x => /premium|enhanced|forbedret|natural|google/i.test(x.name)) ?? norsk[0] ?? null; };
+  tale?.getVoices(); // noen nettlesere laster stemmene først når man spør
+  const uttale = t => t.replace(/[^\p{L}\p{N}\p{P}\s]/gu, '').replace(/(\d) t (\d+) min/g, (_, a, b) => `${a} ${a === '1' ? 'time' : 'timer'} og ${b} minutter`).replace(/(\d) km\b/g, '$1 kilometer').replace(/(\d) min\b/g, '$1 minutter').replace(/(\d) m\b/g, '$1 meter').replace(/–/g, ' til ').trim();
+  /** nøkkel: det samme sies bare én gang. høflig: vent med å snakke hvis stemmen alt sier noe. */
+  function si(t, nøkkel = t, høflig = false) {
+    if (!lyd || !tale || sagt.has(nøkkel) || (høflig && (tale.speaking || tale.pending))) return;
+    sagt.add(nøkkel); if (tale.speaking || tale.pending) tale.cancel();
+    ytring = new SpeechSynthesisUtterance(uttale(t)); ytring.lang = 'nb-NO'; const v = stemme(); if (v) ytring.voice = v; tale.speak(ytring);
+  }
+  function settLyd(på) {
+    lyd = på; try { localStorage.setItem('stemme', på ? 'på' : 'av'); } catch (e) {} N('.lyd').textContent = på ? '🔊' : '🔇'; $('#veiLyd').textContent = på ? '🔊 Stemmen er på' : '🔇 Stemmen er av';
+    if (!på) tale?.cancel(); else { sagt.delete('på'); si('Stemmen er på', 'på'); }
+  }
+  N('.lyd').textContent = lyd ? '🔊' : '🔇'; $('#veiLyd').textContent = lyd ? '🔊 Stemmen er på' : '🔇 Stemmen er av'; $('#veiLyd').onclick = () => settLyd(!lyd);
+  const rettFram = st => /^(Fortsett rett fram|Kjør til ruta|Gå til ruta|Sykle til ruta)/.test(st.tekst);
+  const hvorLangt = m => m >= 950 ? `${String(Math.round(m / 100) / 10).replace('.', ',')} kilometer` : `${Math.max(10, Math.round(m / (m > 150 ? 50 : 10)) * (m > 150 ? 50 : 10))} meter`;
+  function veiled() { // sier fra i god tid, og én gang til rett før
+    const n = rute.steg.find(st => st.s > framdrift + 8 && !rettFram(st)); if (!n) return; const om = n.s - framdrift, i = rute.steg.indexOf(n);
+    const [langt, nær] = modus === 'car' ? [1000, 250] : modus === 'bicycle' ? [300, 80] : [150, 35], tekst = n.tekst + (n.om ? `. ${n.info}` : ''), si2 = (m, k, h) => si(n.tekst === 'Du er framme' ? `Om ${hvorLangt(m)} er du framme` : `Om ${hvorLangt(m)}: ${tekst}`, k, h);
+    if (om <= nær) { sagt.add(`${i} langt`); si2(om, `${i} nær`); } else if (om <= langt && om > nær * 1.8) si2(om, `${i} langt`, true);
+  }
   const visNav = (ikon, om, hva, rest) => { for (const [k, v] of [['.ikon', ikon], ['.om', om], ['.hva', hva], ['.rest', rest]]) if (N(k).textContent !== v) N(k).textContent = v; };
   const hindre = async () => { try { våken = await navigator.wakeLock?.request('screen'); } catch (e) {} };
   document.addEventListener('visibilitychange', () => { if (navPå && !document.hidden) hindre(); });
   async function startNav() {
     if (!rute) return;
+    sagt.clear(); si('Finner posisjonen din'); // må sies rett i trykket, ellers er iPhone stum resten av turen
     const st = lag('div', 'beskjed', '📍 Finner posisjonen din …'); svar.prepend(st);
     try { await hentGps(); } catch (e) { st.textContent = gpsFeil(e); return; }
     st.remove();
     if (utenfor(gps.x, gps.z)) return beskjed('Du er utenfor Vestland akkurat nå, så GPS-en kan ikke følge ruta.');
-    stopp(); navPå = følger = true; framdrift = 0; avveie = 0; sagt = ''; framme = false; sistNyRute = Date.now();
+    stopp(); navPå = følger = true; framdrift = 0; avveie = 0; sagt.clear(); framme = false; sistNyRute = Date.now();
     panel.classList.remove('vis'); kroker.lukket?.(); nav.classList.add('vis'); N('.sentrer').style.display = N('.lyd').style.display = '';
     vakt = navigator.geolocation.watchPosition(nyPosisjon, e => { if (navPå) visNav('📡', '', gpsFeil(e), ''); }, { enableHighAccuracy: true, maximumAge: 1000 });
-    hindre(); oppdaterNav();
+    si(`Da starter vi. ${meter(rute.lengde)} til ${valgt.til.navn}. Det tar ${tid(rute.varighet)}.`, 'start'); hindre(); oppdaterNav();
   }
   function stopp() {
     if (vakt != null) navigator.geolocation.clearWatch(vakt); vakt = null; navPå = følger = false; film = null;
-    våken?.release?.().catch(() => {}); våken = null; window.speechSynthesis?.cancel(); nav.classList.remove('vis');
+    våken?.release?.().catch(() => {}); våken = null; tale?.cancel(); nav.classList.remove('vis');
   }
   N('.stopp').onclick = () => { stopp(); panel.classList.add('vis'); kroker.åpnet?.(); };
   N('.sentrer').onclick = () => { følger = true; };
-  N('.lyd').onclick = e => { lyd = !lyd; e.currentTarget.textContent = lyd ? '🔊' : '🔇'; if (!lyd) window.speechSynthesis?.cancel(); };
+  N('.lyd').onclick = () => settLyd(!lyd);
   for (const t of ['pointerdown', 'wheel']) dom.addEventListener(t, () => { følger = false; }, { passive: true }); // ser man seg rundt, slipper kameraet taket
   const restTid = (r, s) => r.deler.reduce((a, d) => a + d.varighet * (d.til > d.fra ? Math.min(1, Math.max(0, (d.til - s) / (d.til - d.fra))) : 0), 0);
   async function oppdaterNav() {
@@ -402,26 +426,26 @@ export function lagReise(kroker) {
     const del = rute.deler.find(d => n.s >= d.fra && n.s < d.til) || rute.deler.at(-1);
     if (n.d > Math.max(60, gps.nøyaktig * 1.5)) avveie++; else { avveie = 0; framdrift = n.s; }
     if (avveie >= 3 && del.egen && Date.now() - sistNyRute > 15000) {
-      sistNyRute = Date.now(); visNav('🔄', '', 'Finner ny rute …', '');
+      sistNyRute = Date.now(); visNav('🔄', '', 'Finner ny rute …', ''); sagt.delete('ny'); si('Finner ny rute', 'ny');
       try {
         const r = await hentTur({ navn: 'Min posisjon', lat: gps.lat, lon: gps.lon }, (rute.stopp ?? []).filter(x => x.s > framdrift + 150).map(x => x.sted), valgt.til, modus); // stopp vi har vært innom, tas ikke med
         if (!navPå) return;
-        if (r.length) { ruter = r; velg(r[0], true); framdrift = 0; avveie = 0; sagt = ''; return oppdaterNav(); }
+        if (r.length) { ruter = r; velg(r[0], true); framdrift = 0; avveie = 0; sagt.clear(); return oppdaterNav(); }
       } catch (e) {}
     }
     if (avveie && n.d > 60) return visNav('🧭', `${meter(n.d)} fra ruta`, 'Gå tilbake til streken på kartet', '');
     const igjen = rute.lengde - framdrift;
-    if (igjen < 25) { framme = true; visNav('🎉', '', 'Du er framme!', valgt.til.navn); return si('Du er framme!'); }
+    if (igjen < 25) { framme = true; visNav('🎉', '', 'Du er framme!', valgt.til.navn); return si(`Du er framme ved ${valgt.til.navn}!`); }
     const neste = rute.steg.find(s => s.s > framdrift + 8) || rute.steg.at(-1), om = neste.s - framdrift;
     visNav(neste.ikon, `Om ${meter(om)}`, neste.tekst + (neste.om ? ` ${neste.info}` : ''), restTekst(framdrift, modus === 'kollektivt' ? rute.slutt : null));
-    if (om < (modus === 'car' ? 250 : modus === 'foot' ? 40 : 90)) si(`Om ${Math.max(10, Math.round(om / 10) * 10)} meter: ${neste.tekst}`);
+    veiled();
   }
   function restTekst(s, slutt) { const t = restTid(rute, s); return `${tid(t)} igjen · ${meter(rute.lengde - s)} · framme ${kl(slutt ?? Date.now() + t * 1000)}`; }
 
   // ── «Se turen»: fly langs ruta uten GPS ───────────────────
   function seTuren() {
-    stopp(); film = { s: 0, fart: rute.lengde / Math.min(90, Math.max(15, rute.lengde / 60)) }; følger = true;
-    panel.classList.remove('vis'); kroker.lukket?.(); nav.classList.add('vis'); N('.sentrer').style.display = ''; N('.lyd').style.display = 'none';
+    stopp(); film = { s: 0, fart: rute.lengde / Math.min(90, Math.max(15, rute.lengde / 60)) }; følger = true; sagt.clear(); si(`Vi reiser til ${valgt.til?.navn ?? 'målet'}. ${meter(rute.lengde)}, og det tar ${tid(rute.varighet)}.`);
+    panel.classList.remove('vis'); kroker.lukket?.(); nav.classList.add('vis'); N('.sentrer').style.display = N('.lyd').style.display = '';
   }
   const mykt = { x: 0, z: 0, r: 0, på: false };
   function oppdater(dt, kamera) {
@@ -435,7 +459,8 @@ export function lagReise(kroker) {
       const foran = punktPå(rute, film.s + Math.max(30, film.fart * 0.6)); [x, z] = punktPå(rute, film.s);
       r = Math.atan2(foran[0] - x, -(foran[1] - z)); høyde = Math.min(500, 70 + film.fart * 0.35);
       const nå = rute.steg.findLast(s => s.s <= film.s + 1) || rute.steg[0]; visNav(nå.ikon, nå.info, nå.tekst, restTekst(film.s, modus === 'kollektivt' ? rute.slutt : null));
-      if (film.s >= rute.lengde) { film = null; visNav('🏁', '', `Framme: ${valgt.til?.navn ?? ''}`, 'Det var hele turen'); }
+      if (/^(Stopp \d|Kjør om bord|Kjør av ferja|Ta |Gå av)/.test(nå.tekst)) si(nå.tekst, `film ${nå.s} ${nå.tekst}`); else if (!rettFram(nå) && nå.tekst !== 'Du er framme') si(nå.tekst, `film ${nå.s}`, true);
+      if (film.s >= rute.lengde) { film = null; si(`Du er framme ved ${valgt.til?.navn ?? 'målet'}!`, 'slutt'); visNav('🏁', '', `Framme: ${valgt.til?.navn ?? ''}`, 'Det var hele turen'); }
     } else if (navPå && følger && gps) { ({ x, z } = gps); r = gps.retning ?? mykt.r; høyde = modus === 'car' ? 130 : 80; }
     else { mykt.på = false; return; }
     if (!mykt.på) Object.assign(mykt, { x, z, r, på: true });
@@ -444,5 +469,5 @@ export function lagReise(kroker) {
     if (følger) kroker.følg({ x: mykt.x, z: mykt.z, y: Math.max(0, terrengHøyde(mykt.x, mykt.z)), r: mykt.r, høyde });
   }
   const til = (navn, x, z) => { const [lat, lon] = tilLL(x, z); $('#forslagTil').replaceChildren(); settSted('til', { navn, lat, lon }); if (valgt.fra) finn(); else { tegnRute(null); beskjed('Hvor reiser du fra? Skriv et sted, eller trykk 📍 for å bruke posisjonen din.'); } };
-  return { oppdater, til, åpne: () => { stopp(); panel.classList.add('vis'); }, lukk: () => panel.classList.remove('vis'), erÅpen: () => panel.classList.contains('vis'), tilstand: () => ({ sisteSøk, rute, ruter, framdrift, navPå, følger, film, gps }) };
+  return { oppdater, til, åpne: () => { stopp(); panel.classList.add('vis'); }, lukk: () => panel.classList.remove('vis'), erÅpen: () => panel.classList.contains('vis'), tilstand: () => ({ sagt: [...sagt], stemme: stemme()?.name, sisteSøk, rute, ruter, framdrift, navPå, følger, film, gps }) };
 }
