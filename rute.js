@@ -72,7 +72,7 @@ export function lagReise(kroker) {
     <div class="felt"><input id="veiTil" type="search" placeholder="Til: adresse eller sted" autocomplete="off" aria-label="Til"><button id="veiBytt" title="Bytt retning" aria-label="Bytt fra og til">⇅</button></div>
     <div class="forslag" id="forslagTil"></div>
     <div class="modus"></div><div id="veiSvar" aria-live="polite"></div>
-    <div class="lite">Ruter: Entur. Biltid er uten kø. Følg alltid skilt og trafikkregler. Posisjonen din sendes bare til Entur, for å finne ruta.</div>`;
+    <div class="lite">Ruter: Entur. Biltid er uten kø, og ruta tar ikke hensyn til stengte veier. Følg alltid skilt og trafikkregler. Posisjonen din sendes bare til Entur, for å finne ruta.</div>`;
   const nav = lag('div', 'panel'); nav.id = 'nav';
   nav.innerHTML = `<div class="topp"><span class="ikon"></span><div><div class="om"></div><div class="hva" aria-live="polite"></div></div></div>
     <div class="bunn"><div class="rest"></div><button class="sentrer" title="Følg meg" aria-label="Følg meg">📍</button><button class="lyd" title="Stemme av og på" aria-label="Stemme">🔊</button><button class="stopp">Avslutt</button></div>`;
@@ -216,7 +216,8 @@ export function lagReise(kroker) {
     });
     const h = lag('div', 'handling'), start = lag('button', 'start', '▶ Start GPS'), se = lag('button', '', '🎬 Se turen');
     start.onclick = startNav; se.onclick = seTuren; h.append(start, se);
-    svar.replaceChildren(...ut, h, ...rute.steg.map(st => {
+    const varsel = (modus === 'car' || modus === 'bicycle' ? kroker.varsler?.(rute.p) ?? [] : []).map(v => { const b = lag('button', 'varsel', v.tekst); b.style.cssText = 'display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;font-size:13px;background:rgba(255,140,30,0.28);border:1px solid rgba(255,170,60,0.7)'; b.onclick = v.vis; return b; });
+    svar.replaceChildren(...ut, h, ...varsel, ...rute.steg.map(st => {
       const d = lag('div', 'steg'), t = lag('div', '', st.tekst); if (st.info) t.append(lag('small', '', st.info)); d.append(lag('span', '', st.ikon), t); return d;
     }));
   }

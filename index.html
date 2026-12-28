@@ -141,6 +141,7 @@
     <button id="alleTider" data-del="sentre">🕙 Alle åpningstider</button>
   </div>
   <div class="rad"><span class="etikett" data-skjul="vei">Veier og parkering</span>
+    <button id="veiMeldinger" data-del="vei" style="width:100%">🚧 Veiarbeid og stengt</button>
     <select id="veiValg" data-del="vei" aria-label="Velg bro eller tunnel"><option value="">🌉 Velg bro eller tunnel …</option></select>
     <select id="pValg" data-del="vei" aria-label="Velg parkeringshus"><option value="">🅿️ Velg parkeringshus …</option></select>
   </div>
@@ -182,6 +183,7 @@ import { SENTRE, rødDag, kortDag } from './sentre.js';
 import './skjul.js';
 import { lagBygninger } from './bygninger.js';
 import { lagVeier } from './vei.js';
+import { lagMeldinger } from './meldinger.js';
 import { nettbutikker } from './nettbutikker.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -1292,7 +1294,8 @@ settOppSøk(flyTil);
   valg.onchange = () => { const b = KIWI_BUTIKKER[valg.value]; valg.value = ''; valg.blur(); if (b) flyTilSenter(b); };
 }
 // ── GPS og reiseplanlegger (se rute.js) ──────────────────────
-const reise = lagReise({ scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
+const meldinger = lagMeldinger(scene, { knapp: document.getElementById('veiMeldinger'), flyTil: s => flyTil(s), dekke: (x, z) => veinett.dekke(x, z), klient: KLIENT, mobil: false });
+const reise = lagReise({ varsler: p => meldinger.påRuta(p).map(v => ({ tekst: v.tekst, vis: () => meldinger.vis(v.m) })), scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
   oversikt: b => { // se hele ruta ovenfra
     const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, y = Math.max(0, terrengHøyde(x, z));
     const h = Math.max(300, (b.z1 - b.z0) * 1.5, (b.x1 - b.x0) * 1.5 / Math.min(1, camera.aspect));
@@ -1352,12 +1355,12 @@ function tegn() {
   controls.update();
   reise.oppdater(dt, camera);
   oppdaterVerden();
-  bygninger.oppdater(controls.target, kameraHøyde); veinett.oppdater(controls.target, kameraHøyde);
+  bygninger.oppdater(controls.target, kameraHøyde); veinett.oppdater(controls.target, kameraHøyde); meldinger.oppdater(controls.target, kameraHøyde);
   renderer.render(scene, camera);
   merkeRenderer.render(scene, camera);
   requestAnimationFrame(tegn);
 }
-window.kronstad = { reise, veinett, flyTil, bygninger, camera, controls, turer, busser, D }; // for feilsøking
+window.kronstad = { meldinger, reise, veinett, flyTil, bygninger, camera, controls, turer, busser, D }; // for feilsøking
 tegn();
 const laster = document.getElementById('laster');
 laster.style.opacity = 0; setTimeout(() => laster.remove(), 700);

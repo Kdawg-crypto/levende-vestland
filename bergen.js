@@ -17,12 +17,15 @@ function pakkUt(t) {
   }
   return { ...t, b64: null, h };
 }
-const fin = pakkUt(T.fin), grov = pakkUt(T.grov), voss = pakkUt(T.voss);
-// Voss har eget, finere terreng som går over i det grove i kantene
-for (let j = 0, k = 0; j < voss.nz; j++) for (let i = 0; i < voss.nx; i++, k++) {
-  const kant = Math.min(i, j, voss.nx - 1 - i, voss.nz - 1 - j) * voss.steg;
-  if (kant < 900) voss.h[k] = THREE.MathUtils.lerp(slåOpp(grov, voss.x0 + i * voss.steg, voss.z0 + j * voss.steg), voss.h[k], THREE.MathUtils.smoothstep(kant, 0, 900));
+const fin = pakkUt(T.fin), grov = pakkUt(T.grov), voss = pakkUt(T.voss), hard = pakkUt(T.hardanger);
+// Voss og Hardanger har eget, finere terreng som går over i det grovere i kantene
+function mykKant(t, under) {
+  for (let j = 0, k = 0; j < t.nz; j++) for (let i = 0; i < t.nx; i++, k++) {
+    const kant = Math.min(i, j, t.nx - 1 - i, t.nz - 1 - j) * t.steg;
+    if (kant < 900) t.h[k] = THREE.MathUtils.lerp(under(t.x0 + i * t.steg, t.z0 + j * t.steg), t.h[k], THREE.MathUtils.smoothstep(kant, 0, 900));
+  }
 }
+mykKant(hard, (x, z) => slåOpp(grov, x, z)); mykKant(voss, (x, z) => slåOpp(hard, x, z) ?? slåOpp(grov, x, z));
 export const VERDEN = { x0: grov.x0 + 2000, z0: grov.z0 + 2000, x1: grov.x0 + grov.nx * grov.steg - 2000, z1: grov.z0 + grov.nz * grov.steg - 2000 };
 function slåOpp(t, x, z) {
   const fx = (x - t.x0) / t.steg, fz = (z - t.z0) / t.steg, i = Math.floor(fx), j = Math.floor(fz);
@@ -33,7 +36,7 @@ function slåOpp(t, x, z) {
 export function terrengHøyde(x, z) {
   const [a, b, c, d] = D.ramme;
   if (x >= a && x <= c && z >= b && z <= d) return 0;
-  return slåOpp(fin, x, z) ?? slåOpp(voss, x, z) ?? slåOpp(grov, x, z) ?? 0;
+  return slåOpp(fin, x, z) ?? slåOpp(voss, x, z) ?? slåOpp(hard, x, z) ?? slåOpp(grov, x, z) ?? 0;
 }
 /** Høyden ting skal stå på: aldri under havflata, og litt over bakken utenfor det flate kartet. */
 export const bakkeY = (x, z) => uteAvstand(x, z) === 0 ? 0 : Math.max(0, terrengHøyde(x, z)) + 0.4;
@@ -54,8 +57,8 @@ function lagMesh(t, hopp) {
   return m;
 }
 export function lagTerreng(scene) {
-  const st = grov.steg, dekket = (x, z) => [fin, voss].some(t => x > t.x0 && x + st < t.x0 + (t.nx - 1) * t.steg && z > t.z0 && z + st < t.z0 + (t.nz - 1) * t.steg);
-  scene.add(lagMesh(fin), lagMesh(voss), lagMesh(grov, dekket));
+  const dekket = (st, ...finere) => (x, z) => finere.some(t => x > t.x0 && x + st < t.x0 + (t.nx - 1) * t.steg && z > t.z0 && z + st < t.z0 + (t.nz - 1) * t.steg);
+  scene.add(lagMesh(fin), lagMesh(voss), lagMesh(hard, dekket(hard.steg, voss)), lagMesh(grov, dekket(grov.steg, fin, voss, hard)));
   // Vangsvatnet og elvene på Voss
   const vannMat = new THREE.MeshStandardMaterial({ color: 0x2f6184, roughness: 0.3 });
   for (const [ytre, ...øyer] of B.vann) {
