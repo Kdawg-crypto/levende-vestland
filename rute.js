@@ -46,6 +46,7 @@ const STIL = `
   #vei input { flex: 1; min-width: 0; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 16px; }
   #vei input::placeholder { color: rgba(255,255,255,0.6); }
   #vei .forslag { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; } #vei .forslag button { text-align: left; }
+  #vei #nyttStopp { width: 100%; padding: 8px; }
   #vei .modus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; } #vei .modus button { padding: 7px 2px; font-size: 12px; }
   #vei .modus span { display: block; font-size: 20px; }
   #vei .valg { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 9px 10px; } #vei .valg b { font-size: 16px; } #vei .valg small { display: block; opacity: 0.85; margin-top: 2px; }
@@ -70,8 +71,10 @@ export function lagReise(kroker) {
   panel.innerHTML = `<h2>🧭 Finn vei</h2><button class="lukkVei" aria-label="Lukk">✕</button>
     <div class="felt"><input id="veiFra" type="search" placeholder="Fra: adresse eller sted" autocomplete="off" aria-label="Fra"><button id="veiGps" title="Bruk min posisjon" aria-label="Bruk min posisjon">📍</button></div>
     <div class="forslag" id="forslagFra"></div>
+    <div id="veiStopp"></div>
     <div class="felt"><input id="veiTil" type="search" placeholder="Til: adresse eller sted" autocomplete="off" aria-label="Til"><button id="veiBytt" title="Bytt retning" aria-label="Bytt fra og til">⇅</button></div>
     <div class="forslag" id="forslagTil"></div>
+    <button id="nyttStopp">➕ Legg til stopp</button>
     <div class="modus"></div><div id="veiSvar" aria-live="polite"></div>
     <div class="lite">Ruter: Entur. Biltid er uten kø. Ferjer har ekte avganger, men det kan være kø på kaia. Omkjøring er et forslag. Følg alltid skilt og trafikkregler. Posisjonen din sendes bare til Entur, for å finne ruta.</div>`;
   const nav = lag('div', 'panel'); nav.id = 'nav';
@@ -80,7 +83,8 @@ export function lagReise(kroker) {
   document.body.append(panel, nav);
   for (const t of ['keydown', 'keyup']) panel.addEventListener(t, e => e.stopPropagation()); // ikke styr kamera/drone mens man skriver
   const $ = s => panel.querySelector(s), N = s => nav.querySelector(s), svar = $('#veiSvar');
-  const valgt = { fra: null, til: null };
+  const valgt = { fra: null, til: null, stopp: [] }; // stopp: [{ sted }] i rekkefølge
+  const MAKS_STOPP = 8;
   let modus = 'kollektivt', ruter = [], rute = null, søkNr = 0;
 
   const beskjed = t => { svar.replaceChildren(lag('div', 'beskjed', t)); };
@@ -93,11 +97,10 @@ export function lagReise(kroker) {
     valgt[hvilken] = sted;
     $(hvilken === 'fra' ? '#veiFra' : '#veiTil').value = sted ? sted.navn : '';
   }
-  for (const hvilken of ['fra', 'til']) {
-    const felt = $(hvilken === 'fra' ? '#veiFra' : '#veiTil'), liste = $(hvilken === 'fra' ? '#forslagFra' : '#forslagTil');
+  function søkefelt(felt, liste, velgSted) {
     let vent, nr = 0;
     felt.addEventListener('input', () => {
-      valgt[hvilken] = null; clearTimeout(vent); const min = ++nr, q = felt.value.trim();
+      velgSted(null); clearTimeout(vent); const min = ++nr, q = felt.value.trim();
       if (q.length < 2) return liste.replaceChildren();
       vent = setTimeout(async () => {
         try {
@@ -106,7 +109,7 @@ export function lagReise(kroker) {
           const treff = (await r.json()).features; if (min !== nr) return;
           liste.replaceChildren(...treff.map(f => {
             const [lon, lat] = f.geometry.coordinates, navn = f.properties.label, b = lag('button', '', `${f.properties.layer === 'venue' ? '🚏' : '📍'} ${navn}`);
-            b.onclick = () => { liste.replaceChildren(); settSted(hvilken, { navn, lat, lon }); felt.blur(); if (hvilken === 'til' && !valgt.fra) brukGps(); else finn(); };
+            b.onclick = () => { liste.replaceChildren(); felt.blur(); velgSted({ navn, lat, lon }); };
             return b;
           }));
           if (!treff.length) liste.replaceChildren(lag('div', 'beskjed', 'Fant ikke stedet i Vestland.'));
@@ -115,7 +118,24 @@ export function lagReise(kroker) {
     });
     felt.addEventListener('keydown', e => { if (e.key === 'Enter') liste.querySelector('button')?.click(); });
   }
-  $('#veiBytt').onclick = () => { const { fra, til } = valgt; settSted('fra', til); settSted('til', fra); finn(); };
+  for (const hvilken of ['fra', 'til']) søkefelt($(hvilken === 'fra' ? '#veiFra' : '#veiTil'), $(hvilken === 'fra' ? '#forslagFra' : '#forslagTil'), sted => {
+    if (!sted) { valgt[hvilken] = null; return; } settSted(hvilken, sted); if (hvilken === 'til' && !valgt.fra) brukGps(); else finn();
+  });
+  // Stopp underveis: legg til, flytt opp og ta bort
+  function visStopp(fokus) {
+    $('#veiStopp').replaceChildren(...valgt.stopp.flatMap((st, i) => {
+      const rad = lag('div', 'felt'), felt = lag('input'), opp = lag('button', '', '↑'), bort = lag('button', '', '✕'), liste = lag('div', 'forslag');
+      Object.assign(felt, { type: 'search', placeholder: `Stopp ${i + 1}: adresse eller sted`, autocomplete: 'off', value: st.sted?.navn ?? '' }); felt.setAttribute('aria-label', `Stopp ${i + 1}`);
+      opp.title = 'Flytt opp'; opp.setAttribute('aria-label', `Flytt stopp ${i + 1} opp`); opp.disabled = i === 0; opp.style.opacity = i ? 1 : 0.35; bort.title = 'Ta bort'; bort.setAttribute('aria-label', `Ta bort stopp ${i + 1}`);
+      opp.onclick = () => { valgt.stopp.splice(i - 1, 2, st, valgt.stopp[i - 1]); visStopp(); finn(); };
+      bort.onclick = () => { valgt.stopp.splice(i, 1); visStopp(); if (st.sted) finn(); };
+      søkefelt(felt, liste, sted => { st.sted = sted; if (sted) { felt.value = sted.navn; finn(); } });
+      rad.append(felt, opp, bort); if (fokus === i) setTimeout(() => felt.focus()); return [rad, liste];
+    }));
+    $('#nyttStopp').style.display = valgt.stopp.length < MAKS_STOPP ? '' : 'none';
+  }
+  $('#nyttStopp').onclick = () => { valgt.stopp.push({ sted: null }); visStopp(valgt.stopp.length - 1); };
+  $('#veiBytt').onclick = () => { const { fra, til } = valgt; valgt.stopp.reverse(); visStopp(); settSted('fra', til); settSted('til', fra); finn(); };
   $('.lukkVei').onclick = () => { panel.classList.remove('vis'); kroker.lukket?.(); };
 
   // ── GPS ───────────────────────────────────────────────────
@@ -159,9 +179,9 @@ export function lagReise(kroker) {
   $('#veiGps').onclick = brukGps;
 
   // ── Finn rute ─────────────────────────────────────────────
-  async function hentTurer(fra, til, m) {
+  async function hentTurer(fra, til, m, når = null) {
     const sted = s => `{ name: ${JSON.stringify(s.navn)}, coordinates: { latitude: ${s.lat}, longitude: ${s.lon} } }`;
-    const q = `{ trip(from: ${sted(fra)}, to: ${sted(til)}, ${m === 'kollektivt' ? 'numTripPatterns: 5' : `modes: { directMode: ${m}, transportModes: [] }`}) { tripPatterns { duration distance expectedStartTime expectedEndTime
+    const q = `{ trip(from: ${sted(fra)}, to: ${sted(til)}, ${når ? `dateTime: "${new Date(når).toISOString()}", ` : ''}${m === 'kollektivt' ? `${når ? 'searchWindow: 480, ' : ''}numTripPatterns: 5` : `modes: { directMode: ${m}, transportModes: [] }`}) { tripPatterns { duration distance expectedStartTime expectedEndTime
       legs { mode distance duration expectedStartTime expectedEndTime realtime line { publicCode } fromPlace { name quay { publicCode } } toPlace { name } fromEstimatedCall { destinationDisplay { frontText } }
         steps { relativeDirection streetName bogusName exit distance latitude longitude } pointsOnLink { points } } } } }`;
     const r = await fetch('https://api.entur.io/journey-planner/v3/graphql', { method: 'POST', headers: HODER, body: JSON.stringify({ query: q }) });
@@ -187,12 +207,12 @@ export function lagReise(kroker) {
     for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) if (d[i][k] < Infinity) for (let j = 0; j < n; j++) if (d[i][k] + d[k][j] < d[i][j]) d[i][j] = d[i][k] + d[k][j];
     return veitid = d;
   };
-  async function smartRute(fra, til, m, r0, hittil = null, medVia = false) {
+  async function smartRute(fra, til, m, r0, når = null, hittil = null, medVia = false) {
     const fart = m === 'car' ? 75 / 3.6 : 22 / 3.6, sted = s => { const [x, z] = tilXZ(s.lat, s.lon); return { ...s, x, z }; }, avst = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     const A = sted(fra), B = sted(til), kai = KAIER.map(([id, navn, lat, lon], nr) => sted({ id, navn, lat, lon, nr })), hinder = r0 ? stengt(r0) : [], ledd = [];
     if (!medVia) for (const [a, b, km] of FERJER) { const min = km * 1000 / 7 + 600; ledd.push({ a: kai[a], b: kai[b], min, ferje: true }, { a: kai[b], b: kai[a], min, ferje: true }); }
     if (medVia) { const v = VIA.map(q => sted({ ...q, navn: 'Via' })); for (const h of hinder.slice(0, 2)) for (const d of [1500, 5000]) for (const [ux, uz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const [lat, lon] = tilLL(h.x + ux, h.z + uz); v.push(sted({ navn: 'Via', lat, lon })); } for (const q of v) ledd.push({ a: q, b: q, min: 0 }); }
-    let best = hittil ?? (r0 && !hinder.length ? { varighet: r0.varighet } : { varighet: Infinity }), funnet = hittil, spurt = 0; const mittSøk = søkNr; const start = Date.now();
+    let best = hittil ?? (r0 && !hinder.length ? { varighet: r0.varighet } : { varighet: Infinity }), funnet = hittil, spurt = 0; const mittSøk = søkNr; const start = Date.now(), avgang = når ?? start;
     const henter = new Map(), biter = new Map(), nøkkel = (a, b) => `${a.lat},${a.lon},${b.lat},${b.lon}`, bit = (a, b) => biter.get(nøkkel(a, b)), tempo = m === 'car' ? 60 : 160, faste = new Map([[A, []], [B, []]]); // faste: kaier vi vet kjøretiden til
     const mellom = (i, j) => { const t = VEITID()[i][j]; return t * tempo; };
     const kost = (a, b) => { // kjent tid, ellers anslag via den nærmeste kaia vi kjenner tiden til
@@ -204,22 +224,22 @@ export function lagReise(kroker) {
     let liste = ledd.map(l => ({ ledd: [l] })); for (const p of ledd) for (const q of ledd) if ((p.ferje || q.ferje) && p.b !== q.a && p.a !== q.b && p.a !== q.a && avst(A, p.a) / fart + avst(q.b, B) / fart + mellom(p.b.nr, q.a.nr) + p.min + q.min < maks) liste.push({ ledd: [p, q] });
     async function hentBit(a, b) {
       const k = { tid: Infinity }; if (avst(a, b) < 30) { k.tid = 0; k.legs = []; biter.set(nøkkel(a, b), k); return; }
-      const t = (await hentTurer(a, b, m))[0]; biter.set(nøkkel(a, b), k); if (!t) return;
+      const t = (await hentTurer(a, b, m, når))[0]; biter.set(nøkkel(a, b), k); if (!t) return;
       const r = byggRute(t); k.hinder = stengt(r).map(v => v.tekst.slice(0, 90))[0]; if (r.p.length > 1 && !k.hinder) { k.tid = t.duration; k.legs = t.legs; } if (r.p.length > 1) { if (faste.has(a) && b.nr != null) faste.get(a).push([b.nr, t.duration]); if (faste.has(b) && a.nr != null) faste.get(b).push([a.nr, t.duration]); }
     }
     // de nærmeste kaiene først: da vet vi hvilke andre som ligger på samme side av fjorden
     const nære = P => [...kai].sort((p, q) => avst(P, p) - avst(P, q)).slice(0, 4);
     async function ferdig(k) {
-      let t = start, f = A; const legs = [], skjøt = [];
+      let t = avgang, f = A; const legs = [], skjøt = [];
       for (const l of [...k.ledd, null]) {
         const c = bit(f, l ? l.a : B); if (!c.legs) return; c.legs.forEach((x, i) => legs.push({ ...x, videre: i === 0 && legs.length > 0 && legs.at(-1).mode !== 'water' })); t += c.tid * 1000; if (!l) break;
         if (l.ferje) { spurt++; const v = await hentFerje(l.a, l.b, t + 120000); if (!v) return; v.forEach(x => { const s = t; t = +new Date(x.expectedEndTime); legs.push({ ...x, ferje: true, duration: (t - s) / 1000 }); }); } else skjøt.push(legs.length);
         f = l.b;
       }
-      if ((t - start) / 1000 > best.varighet - 180) return;
-      const r = byggRute({ legs, duration: (t - start) / 1000, expectedStartTime: new Date(start).toISOString(), expectedEndTime: new Date(t).toISOString() });
+      if ((t - avgang) / 1000 > best.varighet - 180) return;
+      const r = byggRute({ legs, duration: (t - avgang) / 1000, expectedStartTime: new Date(avgang).toISOString(), expectedEndTime: new Date(t).toISOString() });
       for (const n of skjøt) { const s = r.deler[n]?.fra; if (s) for (const d of [150, 400, 1000]) { const p = punktPå(r, s - d), q = punktPå(r, s + d); if (s > d && r.lengde > s + d && Math.hypot(p[0] - q[0], p[1] - q[1]) < 40) return; } } // snudde og kjørte tilbake: blindvei
-      if ((t - start) / 1000 > best.varighet - 180) return; // en annen kan ha blitt ferdig imens
+      if ((t - avgang) / 1000 > best.varighet - 180) return; // en annen kan ha blitt ferdig imens
       r.ferje = legs.some(x => x.ferje); r.utenom = hinder.length > 0; best = funnet = r;
     }
     if (!medVia && liste.some(k => tid(k) < Math.min(best.varighet, maks) - 180)) { spurt += 8; const hent = (a, b) => { const p = hentBit(a, b); henter.set(nøkkel(a, b), p); return p; }; await Promise.allSettled([...nære(A).map(k => hent(A, k)), ...nære(B).map(k => hent(k, B))]); }
@@ -234,12 +254,28 @@ export function lagReise(kroker) {
     sisteSøk.push({ spurt, ms: Date.now() - start, igjen: liste.length, stengt: [...biter].filter(([, b]) => b.hinder).map(([n, b]) => [n, b.hinder]) });
     return funnet;
   }
-  async function hentRuter(fra, til, m) {
-    const r = (await hentTurer(fra, til, m)).map(byggRute).filter(x => x.p.length > 1);
+  async function hentRuter(fra, til, m, når = null) {
+    const r = (await hentTurer(fra, til, m, når)).map(byggRute).filter(x => x.p.length > 1);
     if (m !== 'car' && m !== 'bicycle') return r;
     if (r[0]) r[0].stengt = stengt(r[0]).length > 0;
-    let ny; try { ny = await smartRute(fra, til, m, r[0]); if (r[0]?.stengt && !(ny?.varighet < r[0].varighet * 1.3)) ny = await smartRute(fra, til, m, r[0], ny, true); } catch (e) { console.warn('Ferje og omkjøring', e); }
+    let ny; try { ny = await smartRute(fra, til, m, r[0], når); if (r[0]?.stengt && !(ny?.varighet < r[0].varighet * 1.3)) ny = await smartRute(fra, til, m, r[0], når, ny, true); } catch (e) { console.warn('Ferje og omkjøring', e); }
     return ny ? [ny, ...r] : r;
+  }
+  /** Hele turen innom alle stoppene, ett strekk om gangen. Neste strekk starter når det forrige er framme. */
+  async function hentTur(fra, stopp, til, m) {
+    if (!stopp.length) return hentRuter(fra, til, m);
+    const steder = [fra, ...stopp, til], nr = søkNr, hel = { p: [], s: [], steg: [], deler: [], lengde: 0, stopp: [] }; let når = Date.now();
+    for (let i = 1; i < steder.length; i++) {
+      if (!navPå) beskjed(`Finner ruta … Strekk ${i} av ${steder.length - 1}.`);
+      const alle = await hentRuter(steder[i - 1], steder[i], m, når); if (nr !== søkNr) return [];
+      const r = m === 'kollektivt' ? alle.sort((a, b) => new Date(a.slutt) - new Date(b.slutt))[0] : alle[0]; if (!r) { const e = Error('strekk'); e.beskjed = `Fant ingen rute fra ${steder[i - 1].navn} til ${steder[i].navn}.`; throw e; }
+      const n = hel.p.length, base = n ? hel.lengde + Math.hypot(r.p[0][0] - hel.p.at(-1)[0], r.p[0][1] - hel.p.at(-1)[1]) : 0;
+      hel.p.push(...r.p); hel.s.push(...r.s.map(x => x + base)); hel.deler.push(...r.deler.map(d => ({ ...d, fra: d.fra + base, til: d.til + base, i0: d.i0 + n, i1: d.i1 + n })));
+      hel.steg.push(...r.steg.slice(0, i < steder.length - 1 ? -1 : undefined).map(x => ({ ...x, s: x.s + base }))); hel.lengde = base + r.lengde; når = +new Date(r.slutt);
+      if (i < steder.length - 1) { hel.steg.push({ s: hel.lengde, ikon: '📍', tekst: `Stopp ${i}: ${steder[i].navn}`, info: `Framme ca. ${kl(r.slutt)}` }); hel.stopp.push({ sted: steder[i], s: hel.lengde }); }
+      hel.start ??= r.start; hel.slutt = r.slutt; for (const k of ['stengt', 'utenom', 'ferje']) hel[k] ||= r[k];
+    }
+    hel.varighet = (new Date(hel.slutt) - new Date(hel.start)) / 1000; return [hel];
   }
   function byggRute(t) {
     const p = [], s = [], steg = [], deler = []; let sum = 0;
@@ -272,11 +308,11 @@ export function lagReise(kroker) {
     const nr = ++søkNr; if (!valgt.fra || !valgt.til) return;
     tegnRute(null); beskjed(modus === 'car' ? 'Finner ruta … Sjekker ferjer og stengte veier.' : 'Finner ruta …');
     try {
-      const r = await hentRuter(valgt.fra, valgt.til, modus); if (nr !== søkNr) return;
+      const r = await hentTur(valgt.fra, valgt.stopp.map(x => x.sted).filter(Boolean), valgt.til, modus); if (nr !== søkNr) return;
       ruter = r;
       if (!r.length) return beskjed(modus === 'foot' ? 'Fant ingen gangrute. Det er kanskje for langt å gå.' : 'Fant ingen rute. Prøv en annen måte å reise på.');
       velg(r[0]);
-    } catch (e) { console.warn('Rutesøk', e); if (nr === søkNr) beskjed('Fikk ikke hentet ruta. Prøv igjen.'); }
+    } catch (e) { console.warn('Rutesøk', e); if (nr === søkNr) beskjed(e.beskjed ?? 'Fikk ikke hentet ruta. Prøv igjen.'); }
   }
   function velg(r, utenKamera) {
     rute = r; tegnRute(r); visSvar();
@@ -299,9 +335,10 @@ export function lagReise(kroker) {
 
   // ── Tegn ruta ─────────────────────────────────────────────
   const strek = new THREE.Group(); scene.add(strek);
-  const målEl = lag('div', 'merke maal'), mål = new CSS2DObject(målEl); mål.visible = false; scene.add(mål);
+  const målEl = lag('div', 'merke maal'), mål = new CSS2DObject(målEl); mål.visible = false; scene.add(mål); const stoppMerker = [];
   function tegnRute(r) {
     for (const o of [...strek.children]) { strek.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    for (const o of stoppMerker.splice(0)) { scene.remove(o); o.element.remove(); }
     mål.visible = !!r; if (!r) { rute = null; return; }
     for (const [bredde, kant] of [[10, true], [6, false]]) for (const d of r.deler) {
       const pos = [];
@@ -313,6 +350,7 @@ export function lagReise(kroker) {
       const linje = new Line2(new LineGeometry().setPositions(pos), new LineMaterial({ color: kant ? 0xffffff : REISE[d.mode]?.[2] ?? 0xff5a50, linewidth: bredde, depthTest: false, transparent: true, opacity: kant ? 0.75 : 1, fog: false }));
       linje.renderOrder = kant ? 6 : 7; linje.frustumCulled = false; strek.add(linje);
     }
+    for (const [i, st] of (r.stopp ?? []).entries()) { const [x, z] = punktPå(r, st.s), o = new CSS2DObject(lag('div', 'merke maal', `📍 Stopp ${i + 1}: ${st.sted.navn}`)); o.position.set(x, bakkeY(x, z) + 18, z); scene.add(o); stoppMerker.push(o); }
     const [x, z] = r.p.at(-1); mål.position.set(x, bakkeY(x, z) + 18, z); målEl.textContent = `🏁 ${valgt.til?.navn ?? 'Mål'}`;
   }
   function punktPå(r, s) {
@@ -366,7 +404,7 @@ export function lagReise(kroker) {
     if (avveie >= 3 && del.egen && Date.now() - sistNyRute > 15000) {
       sistNyRute = Date.now(); visNav('🔄', '', 'Finner ny rute …', '');
       try {
-        const r = await hentRuter({ navn: 'Min posisjon', lat: gps.lat, lon: gps.lon }, valgt.til, modus);
+        const r = await hentTur({ navn: 'Min posisjon', lat: gps.lat, lon: gps.lon }, (rute.stopp ?? []).filter(x => x.s > framdrift + 150).map(x => x.sted), valgt.til, modus); // stopp vi har vært innom, tas ikke med
         if (!navPå) return;
         if (r.length) { ruter = r; velg(r[0], true); framdrift = 0; avveie = 0; sagt = ''; return oppdaterNav(); }
       } catch (e) {}
