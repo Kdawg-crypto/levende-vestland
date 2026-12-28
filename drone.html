@@ -1564,7 +1564,7 @@ settOppSøk(flyTil);
 }
 // ── GPS og reiseplanlegger (se rute.js) ──────────────────────
 const meldinger = lagMeldinger(scene, { knapp: document.getElementById('veiMeldinger'), flyTil: s => flyTil(s), dekke: (x, z) => veinett.dekke(x, z), klient: KLIENT, mobil: false });
-const reise = lagReise({ varsler: p => meldinger.påRuta(p).map(v => ({ tekst: v.tekst, vis: () => meldinger.vis(v.m) })), scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
+const reise = lagReise({ varsler: p => meldinger.påRuta(p).map(v => ({ tekst: v.tekst, stengt: v.stengt, x: v.m.x, z: v.m.z, vis: () => meldinger.vis(v.m) })), scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
   oversikt: b => { // dronen flyr til starten av ruta
     const [x, z] = reise?.tilstand().rute?.p[0] ?? [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
     drone.pos.set(x, bakkeHøyde(x, z) + 60, z); drone.fart.set(0, 0, 0); førsteBilde = true; hentBusser();

@@ -1295,7 +1295,7 @@ settOppSøk(flyTil);
 }
 // ── GPS og reiseplanlegger (se rute.js) ──────────────────────
 const meldinger = lagMeldinger(scene, { knapp: document.getElementById('veiMeldinger'), flyTil: s => flyTil(s), dekke: (x, z) => veinett.dekke(x, z), klient: KLIENT, mobil: false });
-const reise = lagReise({ varsler: p => meldinger.påRuta(p).map(v => ({ tekst: v.tekst, vis: () => meldinger.vis(v.m) })), scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
+const reise = lagReise({ varsler: p => meldinger.påRuta(p).map(v => ({ tekst: v.tekst, stengt: v.stengt, x: v.m.x, z: v.m.z, vis: () => meldinger.vis(v.m) })), scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
   oversikt: b => { // se hele ruta ovenfra
     const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, y = Math.max(0, terrengHøyde(x, z));
     const h = Math.max(300, (b.z1 - b.z0) * 1.5, (b.x1 - b.x0) * 1.5 / Math.min(1, camera.aspect));

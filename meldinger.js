@@ -109,7 +109,7 @@ export function lagMeldinger(scene, { knapp, flyTil, dekke = () => null, klient,
     påRuta(p) {
       const nær = (x, z) => { for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], dx = p[i][0] - ax, dz = p[i][1] - az; if (Math.min(ax, p[i][0]) - 25 > x || Math.max(ax, p[i][0]) + 25 < x || Math.min(az, p[i][1]) - 25 > z || Math.max(az, p[i][1]) + 25 < z) continue; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - t * dx, z - az - t * dz) < 25) return true; } return false; };
       return liste.filter(m => m.type !== 'snart' && m.type !== 'ferje' && m.linjer.some(l => { const q = l.length < 7 ? l : [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => l[Math.round(t * (l.length - 1))]); return q.filter(a => nær(...a)).length >= Math.min(3, q.length); }))
-        .map(m => ({ m, tekst: `${TYPER[m.type][0]} ${TYPER[m.type][1]}: ${m.sted}. ${m.personbil ? 'Stengt for vanlige biler. ' : ''}${m.tekst.join(' ').slice(0, 170)}` }));
+        .map(m => ({ m, stengt: m.type === 'stengt' || m.type === 'vinter', tekst: `${TYPER[m.type][0]} ${TYPER[m.type][1]}: ${m.sted}. ${m.personbil ? 'Stengt for vanlige biler. ' : ''}${m.tekst.join(' ').slice(0, 170)}` }));
     },
   };
 }
