@@ -65,13 +65,14 @@
   .merke.stopp { border-color: #e2211c; }
   .merke.tog { border-color: #35d07f; } .merke.kai { font-size: 11px; padding: 2px 7px; border-color: #7fe3ff; }
   .lt { background: #0d7a4f; } .lw { background: #16788f; }
-  #sok, #baneValg { width: 100%; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
-    padding: 8px 10px; font: inherit; font-size: 16px; } #sok::placeholder { color: rgba(255,255,255,0.6); } #baneValg { font-size: 14px; } #baneValg option { color: #000; }
+  #sok, #baneValg, #senterValg , #veiValg , #pValg { width: 100%; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
+    padding: 8px 10px; font: inherit; font-size: 16px; } #sok::placeholder { color: rgba(255,255,255,0.6); } #baneValg, #senterValg , #veiValg , #pValg { font-size: 14px; } #baneValg option, #senterValg option, #veiValg option, #pValg option, #senterValg optgroup , #veiValg optgroup , #pValg optgroup { color: #000; }
   #sokListe { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; font-size: 13px; }
   .merke.trikk { font-size: 11px; font-weight: 600; padding: 2px 6px; cursor: default; }
   .kiwi { display: flex; align-items: center; gap: 7px; font-size: 14px; }
   .lampe { width: 13px; height: 13px; border-radius: 50%; flex: none; }
   .lampe.aapen { background: #36e06b; box-shadow: 0 0 10px 3px #36e06b; }
+  .lampe.ukjent { background: #9aa4b5; }
   .lampe.stengt { background: #ff3b3b; box-shadow: 0 0 10px 3px #ff3b3b; }
   .kiwi small { display: block; font-weight: 400; opacity: 0.8; font-size: 11px; }
   #info { top: 110px; left: 16px; width: 280px; display: none; }
@@ -80,6 +81,10 @@
   #info table { width: 100%; font-size: 13px; border-collapse: collapse; }
   #info td { padding: 2px 0; } #info td:last-child { text-align: right; }
   #info .lukk { position: absolute; top: 8px; right: 10px; padding: 2px 8px; }
+  #info .senterRad { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; margin-bottom: 4px; padding: 7px 9px; } #info .senterRad .lampe { box-shadow: none; }
+  #info .senterRad span:last-child { flex: 1; min-width: 0; } #info .senterRad small { display: block; opacity: 0.75; } #info h4 { margin: 12px 0 5px; font-size: 13px; opacity: 0.75; }
+  #info .nett { margin: 8px 0; } #info .nett summary { cursor: pointer; font-weight: 600; padding: 8px 10px; border-radius: 9px; background: rgba(45,127,249,0.3); }
+  #info .nett div { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } #info .nett div a { padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.14); color: #fff; text-decoration: none; font-size: 13px; } #info .nett small a { color: inherit; }
   #info .merknad { font-size: 11px; opacity: 0.6; margin-top: 8px; }
   /* ── Mobil og nettbrett ── */
   #scene canvas { touch-action: none; }
@@ -93,7 +98,9 @@
   #ruteListe { max-height: 32vh; }
   #fane { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 8px;
     padding: 8px; justify-content: space-around; }
-  #fane button { flex: 1; font-size: 15px; padding: 10px 4px; }
+  #fane button { flex: 1; font-size: 13px; padding: 10px 2px; white-space: nowrap; }
+  body #vei { left: 10px; right: 10px; width: auto; bottom: calc(72px + env(safe-area-inset-bottom)); max-height: 56vh; }
+  @media (min-width: 760px) { body #vei { left: auto; width: 400px; } }
   #info { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); left: 10px; right: 10px; width: auto; max-height: 52vh; overflow: auto; }
   button { -webkit-tap-highlight-color: transparent; }
   .merke { font-size: 12px; }
@@ -125,41 +132,53 @@
 <div id="laster">Bygger Vestland …</div>
 
 <div id="tittel" class="panel">
-  <h1>Levende Vestland</h1>
+  <h1 data-skjul="tittel">Levende Vestland</h1>
+  <div data-del="tittel">
   <p>Ekte vær fra Yr · Bybane, buss, båt og tog fra Entur</p>
   <p class="hjelp">👆 dra for å snu · 🤏 klyp for å zoome · ✌️ to fingre for å flytte</p>
+  </div>
 </div>
 
 <div id="vaer" class="panel">
-  <div id="grader">–°</div>
+  <div data-skjul="vaer"><div id="grader">–°</div></div>
+  <div data-del="vaer">
   <div id="vaertekst">Henter vær …</div>
   <div id="vaerdetaljer"></div>
   <div id="klokke"></div>
   <div id="kilde">Vær: Yr / MET Norge · Ruter: Entur / Skyss<br>
-    Kart: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">© OpenStreetMap-bidragsytere</a><br>
+    Kart: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">© OpenStreetMap-bidragsytere</a><br>Veier: Statens vegvesen<br>
     Høyder: Terrain Tiles / Kartverket</div>
+  </div>
 </div>
 
 <div id="bane" class="panel">
-  <h2>🚋 Bybanen</h2>
-  <select id="baneValg" aria-label="Velg bybanestopp"></select>
+  <h2 data-skjul="bybanen">🚋 Bybanen</h2>
+  <select id="baneValg" data-del="bybanen" aria-label="Velg bybanestopp"></select>
   <div id="avganger">Henter avganger …</div>
 </div>
 
 <div id="kontroller" class="panel">
  <div id="kontrollVisning">
-  <div class="rad"><span class="etikett">Finn stopp i Vestland</span>
-    <input id="sok" type="search" placeholder="Skriv et stopp, f.eks. Arna" autocomplete="off" aria-label="Finn stopp">
-    <div id="sokListe"></div>
+  <div class="rad"><span class="etikett" data-skjul="stopp">Finn stopp i Vestland</span>
+    <input id="sok" data-del="stopp" type="search" placeholder="Skriv et stopp, f.eks. Arna" autocomplete="off" aria-label="Finn stopp">
+    <div id="sokListe" data-del="stopp"></div>
   </div>
-  <div class="rad"><span class="etikett">Fly til</span>
-    <button data-sted="31374">🚋 Kronstad</button><button data-sted="59983">🚆 Bergen stasjon</button>
-    <button data-sted="398">🚆 Arna</button><button data-sted="58536">✈️ Flesland</button><button data-sted="59958">🚆 Voss</button>
-    <button id="heleVestland">🗺️ Hele Vestland</button>
+  <div class="rad"><span class="etikett" data-skjul="sentre">Kjøpesentre</span>
+    <select id="senterValg" data-del="sentre" aria-label="Velg kjøpesenter"><option value="">🛍️ Velg kjøpesenter …</option></select>
+    <button id="alleTider" data-del="sentre">🕙 Alle åpningstider</button>
   </div>
-  <div class="rad"><span class="etikett">Buss og bane</span>
-    <button id="visRute">🚌 Rutetabell</button>
-    <button id="bussPaaAv" class="valgt">Vis busser</button>
+  <div class="rad"><span class="etikett" data-skjul="vei">Veier og parkering</span>
+    <select id="veiValg" data-del="vei" aria-label="Velg bro eller tunnel"><option value="">🌉 Velg bro eller tunnel …</option></select>
+    <select id="pValg" data-del="vei" aria-label="Velg parkeringshus"><option value="">🅿️ Velg parkeringshus …</option></select>
+  </div>
+  <div class="rad"><span class="etikett" data-skjul="flytil">Fly til</span>
+    <button data-del="flytil" data-sted="31374">🚋 Kronstad</button><button data-del="flytil" data-sted="59983">🚆 Bergen stasjon</button>
+    <button data-del="flytil" data-sted="398">🚆 Arna</button><button data-del="flytil" data-sted="58536">✈️ Flesland</button><button data-del="flytil" data-sted="59958">🚆 Voss</button>
+    <button data-del="flytil" id="heleVestland">🗺️ Hele Vestland</button>
+  </div>
+  <div class="rad"><span class="etikett" data-skjul="buss">Buss og bane</span>
+    <button data-del="buss" id="visRute">🚌 Rutetabell</button>
+    <button data-del="buss" id="bussPaaAv" class="valgt">Vis busser</button>
   </div>
  </div>
  <div id="ruteVisning" style="display:none">
@@ -180,8 +199,9 @@
 <div id="info" class="panel"></div>
 <div id="fane" class="panel">
   <button data-panel="bane">🚋 Bane</button>
-  <button data-panel="rute">🚌 Rutetabell</button>
-  <button data-panel="kontroller">🔎 Finn stopp</button>
+  <button data-panel="rute">🚌 Tider</button>
+  <button data-panel="kontroller">🔎 Stopp</button>
+  <button data-panel="vei">🧭 Finn vei</button>
 </div>
 
 <script type="module">
@@ -190,6 +210,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { VERDEN, terrengHøyde, bakkeY, lagTerreng, fargTerreng, lagSporIndeks, lagTogstasjon, lagStopp, settOppSøk, nærmesteStopp, BYBANESTOPP } from './bergen.js';
+import { lagReise } from './rute.js';
+import { SENTRE, rødDag, kortDag } from './sentre.js';
+import './skjul.js';
+import { lagBygninger } from './bygninger.js';
+import { lagVeier } from './vei.js';
+import { nettbutikker } from './nettbutikker.js';
 
 // ─────────────────────────────────────────────────────────────
 // ÅPNINGSTIDER — her kan dere endre selv!
@@ -219,7 +245,7 @@ const KIWI_BUTIKKER = [
       '2026-12-31': ['07:00', '18:00'],                                    // nyttårsaften
       '2027-01-01': null,                                                  // 1. nyttårsdag
     } },
-  { navn: 'Sletten senter', ikon: '🛍️', ll: [60.35644, 5.35939], kilde: 'OpenStreetMap og reiseguide (ikke senterets egen side)', tider: {
+  { navn: 'Sletten senter', ikon: '🛍️', ll: [60.35644, 5.35939], kilde: 'slettensenter.no', tider: {
       1: ['10:00', '20:00'], 2: ['10:00', '20:00'], 3: ['10:00', '20:00'],
       4: ['10:00', '20:00'], 5: ['10:00', '20:00'], 6: ['10:00', '18:00'], 0: null }, spesial: {} },
   { navn: 'Høyskolen (HVL Kronstad)', ikon: '🎓', ll: [60.3709, 5.3491], kilde: 'hvl.no (usikker)',
@@ -227,7 +253,7 @@ const KIWI_BUTIKKER = [
       1: ['08:00', '15:00'], 2: ['08:00', '15:00'], 3: ['08:00', '15:00'],
       4: ['08:00', '15:00'], 5: ['08:00', '15:00'], 6: null, 0: null }, spesial: {} },
   // ── Kjøpesentre ── (fra sentrenes egne nettsider 12.12.2026; tidene i desember er julehandelstider)
-  { navn: 'Bergen Storsenter (Thon Senter Bergen)', ikon: '🛍️', ll: [60.3887, 5.3356],
+  { navn: 'Bergen Storsenter (Thon Senter Bergen)', ikon: '🛍️', ll: [60.38931, 5.33244],
     kilde: 'thonsenter.no/bergen', ekstra: 'Ukedagene viser desembertider. Noen butikker har egne tider.', tider: {
       1: ['09:00', '21:00'], 2: ['09:00', '21:00'], 3: ['09:00', '21:00'],
       4: ['09:00', '21:00'], 5: ['09:00', '21:00'], 6: ['09:00', '19:00'], 0: null }, spesial: {
@@ -242,7 +268,7 @@ const KIWI_BUTIKKER = [
       ['🥤 Juice og søtt', 'Joe & The Juice (09–18) · Jordbærpikene (09–19)'],
       ['🍜 Asiatisk', 'Cyclo To Go (09–19)'],
     ] },
-  { navn: 'Xhibition', ikon: '🛍️', ll: [60.3933, 5.3253],
+  { navn: 'Xhibition', ikon: '🛍️', ll: [60.39272, 5.32625],
     kilde: 'xhibition.no', ekstra: 'Vanlige tider: man–fre 09–20, lør 09–18. I desember: man–fre 09–21, lør 09–19.', tider: {
       1: ['09:00', '20:00'], 2: ['09:00', '20:00'], 3: ['09:00', '20:00'],
       4: ['09:00', '20:00'], 5: ['09:00', '20:00'], 6: ['09:00', '18:00'], 0: null }, spesial: {
@@ -278,6 +304,8 @@ const KIWI_BUTIKKER = [
       ['🥖 Bakeri', 'Baker Brun (10–20) · Godt Brød (08–18) · Solbrød (10–20)'],
     ] },
 ];
+
+KIWI_BUTIKKER.push(...SENTRE); // resten av kjøpesentrene i Vestland ligger i sentre.js
 
 const D = window.KRONSTAD, B = window.BERGEN;
 const [LAT0, LON0] = D.origo;
@@ -445,7 +473,7 @@ const alleVeier = [...D.veier, ...B.veier];
 const STOR = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service']);
 const veiMat = new THREE.MeshStandardMaterial({ color: 0x3d4045, roughness: 0.85 });
 const stiMat = new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 });
-const veier = new THREE.Mesh(bånd(alleVeier.filter(v => STOR.has(v.k)), v => v.w, v => v.k === 'service' ? 0.08 : 0.1), veiMat);
+const veier = new THREE.Mesh(bånd(alleVeier.filter(v => v.k === 'service'), v => v.w, () => 0.05), veiMat);
 const stier = new THREE.Mesh(bånd(alleVeier.filter(v => !STOR.has(v.k)), v => v.w, () => 0.07), stiMat);
 veier.receiveShadow = stier.receiveShadow = true;
 scene.add(veier, stier);
@@ -522,6 +550,10 @@ const veggMesh = new THREE.Mesh(mergeGeometries(vegger), veggMat);
 const takMesh = new THREE.Mesh(mergeGeometries(tak), takMat);
 for (const m of [veggMesh, takMesh]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
 
+// Resten av Vestland: husene lastes inn der man er (bygninger.js)
+const bygninger = lagBygninger(scene, { veggMat, avstand: 4500 });
+const veinett = lagVeier(scene, { avstand: 4500, mobil: true, finnVei: (navn, x, z) => { if (!reise.erÅpen()) visPanel('vei'); reise.til(navn, x, z); } });
+
 // ── Gatelys ──────────────────────────────────────────────────
 lagTogstasjon(scene);
 const lyspunkter = [];
@@ -591,26 +623,41 @@ const info = document.getElementById('info');
 const tilMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const dagNavn = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
 const datoNøkkel = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function kiwiTider(b, d) { const k = datoNøkkel(d); return k in b.spesial ? b.spesial[k] : b.tider[d.getDay()]; }
+// null = stengt, undefined = vi vet ikke
+function kiwiTider(b, d) {
+  const k = datoNøkkel(d);
+  return k in b.spesial ? b.spesial[k] : rødDag(d) ? null : kortDag(d) ? undefined : b.tider[d.getDay()];
+}
 function kiwiStatus(b, naa) {
   const t = kiwiTider(b, naa), min = naa.getHours() * 60 + naa.getMinutes();
+  if (t === undefined) return { aapen: null, tekst: b.butikker ? 'Se tidene for hver butikk' : 'Sjekk åpningstidene' };
   if (t && min >= tilMin(t[0]) && min < tilMin(t[1])) return { aapen: true, tekst: `Åpent til ${t[1]}` };
   if (t && min < tilMin(t[0])) return { aapen: false, tekst: `Stengt – åpner ${t[0]}` };
   for (let i = 1; i <= 7; i++) {
     const d = new Date(naa); d.setDate(d.getDate() + i);
     const n = kiwiTider(b, d);
+    if (n === undefined) return { aapen: false, tekst: 'Stengt nå' };
     if (n) return { aapen: false, tekst: `Stengt – åpner ${i === 1 ? 'i morgen' : dagNavn[d.getDay()]} ${n[0]}` };
   }
   return { aapen: false, tekst: 'Stengt' };
 }
+function nettButikkHtml(b) { // lenker til butikkene på senteret som har nettbutikk
+  const n = b.ikon === '🛍️' || SENTRE.includes(b) ? nettbutikker(b.navn) : null; if (!n) return '';
+  return `<details class="nett"><summary>🛒 Nettbutikker (${n.butikker.length})</summary><div>${n.butikker.map(([navn, url]) => `<a href="${url}" target="_blank" rel="noopener">${navn}</a>`).join('')}</div>
+    <small>Butikkene står på <a href="${n.kilde}" target="_blank" rel="noopener">senterets side</a>. Spør en voksen før dere handler.</small></details>`;
+}
 function visKiwi(b) {
   const rader = [1, 2, 3, 4, 5, 6, 0].map(d => {
     const t = b.tider[d];
-    return `<tr><td>${dagNavn[d][0].toUpperCase() + dagNavn[d].slice(1)}</td><td>${t ? t[0] + '–' + t[1] : 'Stengt'}</td></tr>`;
+    return `<tr><td>${dagNavn[d][0].toUpperCase() + dagNavn[d].slice(1)}</td><td>${t ? t[0] + '–' + t[1] : t === null ? 'Stengt' : 'Vet ikke'}</td></tr>`;
   }).join('');
   info.innerHTML = `<button class="lukk">✕</button><h3>${b.navn}</h3>
-    <div style="margin-bottom:8px">${kiwiStatus(b, new Date()).tekst}</div><table>${rader}</table>
+    <div style="margin-bottom:8px">${kiwiStatus(b, new Date()).tekst}</div>
+    <button class="finnHit" style="width:100%;margin-bottom:8px;background:#1b9e4b">🧭 Finn vei hit</button>
+    ${Object.values(b.tider).some(Boolean) ? `<table>${rader}</table>` : ''}
     ${b.ekstra ? `<div class="merknad" style="opacity:0.85">${b.ekstra}</div>` : ''}
+    ${nettButikkHtml(b)}
+    ${b.butikker ? `<h3 style="margin:12px 0 4px;font-size:15px">🛍️ Butikkene</h3><table class="mat">${b.butikker.map(([n, tid]) => `<tr><td style="vertical-align:top;padding-right:8px">${n}</td><td style="text-align:left">${tid}</td></tr>`).join('')}</table>` : ''}
     ${b.mat ? `<h3 style="margin:12px 0 4px;font-size:15px">🍽️ Hvor kan vi spise?</h3>
       <table class="mat">${b.mat.map(([type, steder]) => `<tr><td style="white-space:nowrap;vertical-align:top;padding-right:8px">${type}</td><td style="text-align:left">${steder}</td></tr>`).join('')}</table>` : ''}
     ${Object.keys(b.spesial).length ? `<div class="merknad" style="opacity:0.85">🎄 ${Object.entries(b.spesial)
@@ -619,6 +666,7 @@ function visKiwi(b) {
     <div class="merknad">Kilde: ${b.kilde}. Dobbeltsjekk at det stemmer.</div>`;
   info.style.display = 'block';
   info.querySelector('.lukk').onclick = () => info.style.display = 'none';
+  info.querySelector('.finnHit').onclick = () => { info.style.display = 'none'; if (!reise.erÅpen()) visPanel('vei'); reise.til(b.navn, b.x, b.z); };
 }
 const nærMerker = []; // skilt som skjules når vi er langt unna
 for (const b of KIWI_BUTIKKER) {
@@ -626,9 +674,11 @@ for (const b of KIWI_BUTIKKER) {
   b.lys = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 12),
     new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0x36e06b, emissiveIntensity: 2 }));
   b.lys.position.set(x, y + 20, z);
-  b.punktlys = new THREE.PointLight(0x36e06b, 2000, 80, 1.6);
-  b.punktlys.position.set(x, y + 22, z);
-  scene.add(b.lys, b.punktlys);
+  b.x = x; b.z = z; scene.add(b.lys);
+  if (!b.liten) { // ekte lys bare på de første, ellers blir det tregt
+    b.punktlys = new THREE.PointLight(0x36e06b, 2000, 80, 1.6);
+    b.punktlys.position.set(x, y + 22, z); scene.add(b.punktlys);
+  }
   b.merke = merkelapp('', '', x, y + 30, z, () => visKiwi(b));
   nærMerker.push(b.merke);
   b.sist = '';
@@ -636,10 +686,10 @@ for (const b of KIWI_BUTIKKER) {
 function oppdaterKiwi(naa) {
   for (const b of KIWI_BUTIKKER) {
     const st = kiwiStatus(b, naa);
-    const html = `<div class="kiwi"><span class="lampe ${st.aapen ? 'aapen' : 'stengt'}"></span><div>${b.ikon} ${b.navn}<small>${st.tekst}</small></div></div>`;
+    const html = `<div class="kiwi"><span class="lampe ${st.aapen === null ? 'ukjent' : st.aapen ? 'aapen' : 'stengt'}"></span><div>${b.ikon} ${b.navn}<small>${st.tekst}</small></div></div>`;
     if (html !== b.sist) { b.merke.el.innerHTML = html; b.sist = html; }
-    const farge = st.aapen ? 0x36e06b : 0xff3b3b;
-    b.lys.material.emissive.setHex(farge); b.punktlys.color.setHex(farge);
+    const farge = st.aapen === null ? 0x9aa4b5 : st.aapen ? 0x36e06b : 0xff3b3b;
+    b.lys.material.emissive.setHex(farge); b.punktlys?.color.setHex(farge);
   }
 }
 
@@ -1063,9 +1113,9 @@ function visAvganger() {
     <span class="dest">${a.mål}</span><span class="tid">${tidTekst(a.tid - naa)}</span></div>`).join('') || '<div class="avgang">Ingen avganger</div>';
   const her = [...turer.values()].some(t => !t.tog && t.stopp?.some(s => s.navn === valgtBanestopp.navn && naa >= s.ank && naa <= s.avg));
   document.getElementById('avganger').innerHTML =
-    (her ? `<div class="avgang naa">🚋 Står på ${valgtBanestopp.navn} akkurat nå!</div>` : '') +
-    liste(baneAvganger, 5, 'tram') + `<h3>🚆 Bergen stasjon</h3>${liste(togAvganger, 4, 'rail')}` +
-    `<div class="kildeinfo">${bybaneGPS
+    '<div data-del="bybanen">' + (her ? `<div class="avgang naa">🚋 Står på ${valgtBanestopp.navn} akkurat nå!</div>` : '') +
+    liste(baneAvganger, 5, 'tram') + `</div><h3 data-skjul="tog">🚆 Tog fra Bergen stasjon</h3><div data-del="tog">${liste(togAvganger, 4, 'rail')}</div>` +
+    `<div class="kildeinfo" data-del="bybanen">${bybaneGPS
       ? '🟢 GPS fra Bybanen – trikkene står der de faktisk er.'
       : baneAvganger.some(a => a.sanntid)
       ? '🟢 Sanntid fra Entur – trikkene følger forsinkelser.'
@@ -1160,7 +1210,7 @@ function oppdaterBusser(dt) {
   for (const b of busser.values()) {
     const f = Math.min(1, (naa - b.t0) / BUSS_INTERVALL);
     b.g.position.lerpVectors(b.fra, b.til, f);
-    b.g.position.y = b.båt ? -3 : bakkeY(b.g.position.x, b.g.position.z);
+    b.g.position.y = b.båt ? -3 : veinett.dekke(b.g.position.x, b.g.position.z) ?? bakkeY(b.g.position.x, b.g.position.z);
     b.g.rotation.y = dreining(b.g.rotation.y, b.retning, 1 - Math.exp(-4 * dt));
     b.g.visible = visBusser;
     if (sjekkAvstand) b.merke.obj.visible = visBusser && camera.position.distanceTo(b.g.position) < (b.båt ? 2500 : 600);
@@ -1235,13 +1285,14 @@ document.getElementById('bussPaaAv').onclick = e => {
 // ── Fanerad nederst (mobil) ──────────────────────────────────
 function visPanel(navn) {
   const bane = document.getElementById('bane'), kont = document.getElementById('kontroller');
-  const varÅpen = navn === 'bane' ? bane.classList.contains('vis')
+  const varÅpen = navn === 'vei' ? reise.erÅpen() : navn === 'bane' ? bane.classList.contains('vis')
     : navn === 'rute' ? kont.classList.contains('vis') && ruteÅpen
     : kont.classList.contains('vis') && !ruteÅpen;
-  bane.classList.remove('vis'); kont.classList.remove('vis'); info.style.display = 'none';
+  bane.classList.remove('vis'); kont.classList.remove('vis'); info.style.display = 'none'; reise.lukk();
   document.querySelectorAll('[data-panel]').forEach(b => b.classList.remove('valgt'));
   if (varÅpen) return; // trykk igjen = lukk
-  if (navn === 'bane') bane.classList.add('vis');
+  if (navn === 'vei') reise.åpne();
+  else if (navn === 'bane') bane.classList.add('vis');
   else {
     kont.classList.add('vis');
     document.getElementById(navn === 'rute' ? 'visRute' : 'skjulRute').click();
@@ -1258,13 +1309,61 @@ function flyTil(s) {
   document.getElementById('kontroller').classList.remove('vis'); document.getElementById('bane').classList.remove('vis');
   document.querySelectorAll('[data-panel]').forEach(b => b.classList.remove('valgt'));
   bakkeNivå = Math.max(0, terrengHøyde(controls.target.x, controls.target.z));
-  visHoldeplass(s); hentBusser();
+  s.vis ? s.vis() : s.senter ? visKiwi(s.senter) : visHoldeplass(s); hentBusser();
 }
 document.getElementById('heleVestland').onclick = () => {
   controls.target.set(25000, 0, -25000); camera.position.set(25000, 330000 * Math.max(1, 1.1 / camera.aspect), 90000);
   bakkeNivå = Math.max(0, terrengHøyde(25000, -25000)); info.style.display = 'none';
 };
 settOppSøk(flyTil);
+{ // nedtrekksliste med alle kjøpesentrene
+  const valg = document.getElementById('senterValg'), grupper = {};
+  for (const b of KIWI_BUTIKKER.filter(b => b.ikon === '🛍️').sort((a, c) => a.navn.localeCompare(c.navn, 'nb'))) (grupper[b.omraade || 'Bergen'] ??= []).push(b);
+  for (const navn of ['Bergen', 'Rundt Bergen', 'Nordhordland', 'Sunnhordland', 'Hardanger og Voss', 'Sogn og Fjordane']) {
+    const g = document.createElement('optgroup'); g.label = navn;
+    for (const b of grupper[navn] || []) g.append(new Option(b.navn, KIWI_BUTIKKER.indexOf(b)));
+    valg.append(g);
+  }
+  veinett.klar.then(() => { // broer, tunneler og parkeringshus å fly til
+    const fyll = (id, grupper) => { const el = document.getElementById(id), alle = [];
+      for (const [navn, liste] of grupper) { const g = document.createElement('optgroup'); g.label = navn; for (const s of liste) { g.append(new Option(s.navn, alle.length)); alle.push(s); } el.append(g); }
+      el.onchange = () => { const s = alle[el.value]; el.value = ''; el.blur(); if (s) flyTil({ x: s.x, y: bakkeY(s.x, s.z), z: s.z, vis: s.vis }); }; };
+    const abc = l => l.slice().sort((a, b) => a.navn.localeCompare(b.navn, 'nb')), { broer, tunneler, phus } = veinett.steder;
+    fyll('veiValg', [['🌉 De lengste broene', broer.slice(0, 40)], ['🚇 De lengste tunnelene', tunneler.slice(0, 60)]]);
+    fyll('pValg', [...new Set(abc(phus).map(p => p.sted))].sort((a, b) => (b === 'Bergen') - (a === 'Bergen') || a.localeCompare(b, 'nb')).map(sted => [sted, abc(phus).filter(p => p.sted === sted)]));
+  }).catch(() => {});
+  const flyTilSenter = b => flyTil({ x: b.x, y: bakkeY(b.x, b.z), z: b.z, senter: b });
+  document.getElementById('alleTider').onclick = e => { // alle sentrene med dagens åpningstid
+    const nå = new Date(); e.currentTarget.blur();
+    document.getElementById('kontroller').classList.remove('vis'); document.querySelectorAll('[data-panel]').forEach(b => b.classList.remove('valgt'));
+    info.innerHTML = `<button class="lukk">✕</button><h3>🕙 Kjøpesentre i dag</h3><div class="merknad">${dagNavn[nå.getDay()]} ${nå.getDate()}.${nå.getMonth() + 1}. Trykk på et senter for å fly dit.</div>`;
+    for (const g of valg.querySelectorAll('optgroup')) {
+      info.append(Object.assign(document.createElement('h4'), { textContent: g.label }));
+      for (const o of g.children) {
+        const b = KIWI_BUTIKKER[o.value], st = kiwiStatus(b, nå), t = kiwiTider(b, nå), k = document.createElement('button'); k.className = 'senterRad';
+        k.innerHTML = `<span class="lampe ${st.aapen === null ? 'ukjent' : st.aapen ? 'aapen' : 'stengt'}"></span><span>${b.navn}<small>${t ? `I dag ${t[0]}–${t[1]} · ` : ''}${st.tekst}${b.liten && !b.bekreftet && t ? ' · ikke bekreftet' : ''}</small></span>`;
+        k.onclick = () => flyTilSenter(b); info.append(k);
+      }
+    }
+    info.style.display = 'block'; info.scrollTop = 0; info.querySelector('.lukk').onclick = () => info.style.display = 'none';
+  };
+  valg.onchange = () => { const b = KIWI_BUTIKKER[valg.value]; valg.value = ''; valg.blur(); if (b) flyTilSenter(b); };
+}
+// ── GPS og reiseplanlegger (se rute.js) ──────────────────────
+const reise = lagReise({
+  lukket: () => document.querySelector('[data-panel=vei]').classList.remove('valgt'), åpnet: () => document.querySelector('[data-panel=vei]').classList.add('valgt'), scene, dom: renderer.domElement, senter: () => [controls.target.x, controls.target.z],
+  oversikt: b => { // se hele ruta ovenfra
+    const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, y = Math.max(0, terrengHøyde(x, z));
+    const h = Math.max(300, (b.z1 - b.z0) * 1.5, (b.x1 - b.x0) * 1.5 / Math.min(1, camera.aspect));
+    bakkeNivå = y; controls.target.set(x, y, z + h * 0.22); camera.position.set(x, y + h, z + h * 0.55);
+    bakkeNivå = Math.max(0, terrengHøyde(controls.target.x, controls.target.z)); info.style.display = 'none'; hentBusser();
+  },
+  følg: p => { // bak og over den som reiser
+    const bak = p.høyde * 1.5;
+    bakkeNivå = p.y; controls.target.set(p.x, p.y, p.z);
+    camera.position.set(p.x - Math.sin(p.r) * bak, p.y + p.høyde, p.z + Math.cos(p.r) * bak); controls.update();
+  },
+});
 function oppdaterVerden() {
   const p = camera.position, t = controls.target;
   t.x = THREE.MathUtils.clamp(t.x, VERDEN.x0, VERDEN.x1); t.z = THREE.MathUtils.clamp(t.z, VERDEN.z0, VERDEN.z1);
@@ -1303,17 +1402,19 @@ function tegn() {
     sisteSek = sek;
     oppdaterKiwi(vist);
     document.getElementById('klokke').textContent =
-      vist.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ` · sola ${grader > 0 ? 'er oppe' : 'har gått ned'}`;
+      vist.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) + ` · sola ${grader > 0 ? 'er oppe' : vist.getHours() < 12 ? 'har ikke stått opp ennå' : 'har gått ned'}`;
   }
   oppdaterBusser(dt);
   oppdaterPiltaster(dt);
   controls.update();
+  reise.oppdater(dt, camera);
   oppdaterVerden();
+  bygninger.oppdater(controls.target, kameraHøyde); veinett.oppdater(controls.target, kameraHøyde);
   renderer.render(scene, camera);
   merkeRenderer.render(scene, camera);
   requestAnimationFrame(tegn);
 }
-window.kronstad = { camera, controls, turer, busser, D }; // for feilsøking
+window.kronstad = { reise, veinett, flyTil, bygninger, camera, controls, turer, busser, D }; // for feilsøking
 tegn();
 const laster = document.getElementById('laster');
 laster.style.opacity = 0; setTimeout(() => laster.remove(), 700);
